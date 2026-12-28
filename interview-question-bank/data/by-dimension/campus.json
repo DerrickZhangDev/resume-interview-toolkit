@@ -1,0 +1,244 @@
+[
+  {
+    "id": "campus-timeline",
+    "type": "guide",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "近三年校招公开节奏整理"
+    },
+    "body": {
+      "title": "2027 届秋招时间线：现在该做什么",
+      "whyAsked": "秋招是各阶段连续推进的，晚一个阶段就会连锁影响后面。搞清楚自己在哪一环，才能安排准备重心。",
+      "framework": "准备 → 网申 → 笔试 → 群面 → 专业面 → HR 面 → 决策 → 签约",
+      "pitfalls": [
+        "只关注头部公司的时间，忽略国企与中小厂的不同节奏",
+        "把网申当终点，实际后面每一环都要提前准备"
+      ],
+      "followUp": [],
+      "references": []
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "campus-group-interview",
+    "type": "guide",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "群面流程与题型的一线公开分享整理"
+    },
+    "body": {
+      "title": "群面（无领导小组）怎么过：流程、角色、题型与话术",
+      "whyAsked": "群面不是考你答得对不对，而是考你怎么在多人博弈里推进事情。面试官全程在看三件事：有没有贡献、能不能协作、会不会抢戏。",
+      "framework": "开场定框 → 递进推进 → 收敛结论 → 补充收尾",
+      "pitfalls": [
+        "全程沉默：不说话等于放弃，宁可说错也要有输出",
+        "抢话霸屏：一次讲超过 40 秒，其他人没有插进去的空间",
+        "只认同别人：全程\"我同意 X 说的\"，会被判为无贡献",
+        "不收尾：讨论结束前没有形成结论，团队看起来\"没干完\"",
+        "对抗队友：为了表现自己而否定队友，是群面大忌"
+      ],
+      "followUp": [],
+      "references": []
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "cp-1-resume-unverifiable",
+    "type": "checklist",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "《金牌面试官之校园招聘》单锋"
+    },
+    "body": {
+      "title": "简历上的每一条经历，都要能展开讲满十分钟",
+      "whyAsked": "面试官拿到校招简历后，第一反应是从中间挑一条开始挖。讲不透是最常见的挂面原因，比没有经历更糟。",
+      "framework": "简历预演：每条经历准备\"背景 / 我做什么 / 难点 / 结果\"四层",
+      "badExample": "简历上写\"负责公众号运营，粉丝增长 30%\"，但被问到\"内容选题怎么定的\"时答不上来。",
+      "pitfalls": [
+        "经历写得很满但经不起追问",
+        "数字没有口径（30% 是相对哪个基数）"
+      ],
+      "followUp": []
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "cp-2-cover-letter-template",
+    "type": "checklist",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "《金牌面试官之校园招聘》单锋"
+    },
+    "body": {
+      "title": "求职信与自我介绍不要通用一版投所有公司",
+      "whyAsked": "面试官能从文案里看出你是否真的了解这家公司。通用模板的痕迹非常明显。",
+      "framework": "公司为谁解决问题 → 我做过的哪件事对应 → 我要补什么",
+      "badExample": "同一段自我介绍投了八家公司，连实习经历的时间都没改。",
+      "pitfalls": [
+        "不改内容，只改公司名",
+        "通篇夸公司，不提自己与之的关系"
+      ],
+      "followUp": []
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "cp-3-no-question",
+    "type": "checklist",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "HR 面公开分享"
+    },
+    "body": {
+      "title": "反问环节不要说\"没有 questions\"",
+      "whyAsked": "HR 面最后三分钟的反问，是判断你是不是真的想来。说没有，等于把 offer 主动稀释掉。",
+      "framework": "准备三个分层的反问：岗位、团队、成长",
+      "goodExample": "新人前三个月会怎么安排？团队现在最大的业务瓶颈是什么？如果我在半年内还适应不了，会更希望我在哪块补上来？",
+      "badExample": "我想不出有什么问题，谢谢老师。",
+      "pitfalls": [
+        "随便问\"公司福利好么\"",
+        "问 JD 里已经写了的内容"
+      ],
+      "followUp": []
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "cp-7-blind-network",
+    "type": "checklist",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "校招准备常见误区整理"
+    },
+    "body": {
+      "title": "只投网申，不找内推与学长",
+      "whyAsked": "内推不是走后门，而是让简历更快被看到。校招里内推的通过率显著高于公开投递。",
+      "framework": "目标公司 → 在职校友 / 实习同事 → 提前聊清岗位与团队",
+      "pitfalls": [
+        "羞于开口",
+        "内推时只发简历不沟通，反而让对方为难"
+      ],
+      "followUp": []
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "cp-9-group-face-silent",
+    "type": "checklist",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "群面常见淘汰原因整理"
+    },
+    "body": {
+      "title": "群面沉默或抢话",
+      "whyAsked": "群面是协作测试。沉默 = 无贡献，抢话 = 不好协作，两种都是直接淘汰项。",
+      "framework": "开场参与一次 → 中途递进推进 → 收尾补一次",
+      "pitfalls": [
+        "全程点头不发言",
+        "一次讲太久 blocking 其他人"
+      ],
+      "followUp": []
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "book-campus-1",
+    "type": "book",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "《金牌面试官之校园招聘》（单锋）"
+    },
+    "body": {
+      "title": "校招生没有业绩，面试官靠\"潜力信号\"打分",
+      "keywords": [
+        "潜力信号",
+        "学习能力",
+        "可迁移"
+      ],
+      "whyAsked": "校招阅经验为零，面试官真正扣的是几个信号：能不能自己找答案、遇挫怎么反应、会不会举一反三。",
+      "framework": "给\"从不会到会\"的过程，而不是\"我很会\"的结论",
+      "goodExample": "\"第一次做数据分析时我不会写 SQL，我用一个周末把常卡住的三种 join 和窗口函数专门练了一遍，第二周就能自己出周报了。后来我把这部分整理成了给新人的一份文档。\"最后那句\"整理给新人\"就是可迁移信号。",
+      "badExample": "\"我的学习能力挺强的，一般来说新东西上手都比较快。\"",
+      "pitfalls": [
+        "只说\"学得快\"没有过程证据",
+        "把\"参加了培训\"当学习成果",
+        "展示的是执行力，却声称是学习能力"
+      ],
+      "followUp": [
+        {
+          "question": "你当时遇到了什么具体的困难？",
+          "hint": "困难讲得越具体，学习能力越可信"
+        }
+      ]
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "book-campus-2",
+    "type": "book",
+    "taxonomy": {
+      "dimension": "campus",
+      "level": [
+        "campus"
+      ],
+      "source": "《金牌面试官之校园招聘》（单锋）"
+    },
+    "body": {
+      "title": "校住宿的最优解,是把小事讲出颗粒度",
+      "keywords": [
+        "颗粒度",
+        "小项目",
+        "真实"
+      ],
+      "whyAsked": "校招生常抱怨\"我没什么可讲的\"。但面试官打分不看项目大小，看你对细节的掌握程度。",
+      "framework": "小事也能讲：具体到某次执行、某个判断、某个被你改掉的细节",
+      "goodExample": "\"我负责社团招新海报这件事。我发现去年海报的问题是信息层级乱，重点埋没了，于是把「时间地点」从标题中抽出来单独放在右下角、用色块托底，其他全部降噪。最后扫码进群的人数比去年多了 27%。\"",
+      "badExample": "\"我做过社团招新的海报，还行吧，就是普通的学生工作。\"",
+      "pitfalls": [
+        "自我否定：\"只是个小项目，没什么好说的\"",
+        "讲了事但没讲你做了什么判断",
+        "不量化,\"效果不错\"等于没说"
+      ],
+      "followUp": [
+        {
+          "question": "为什么你觉得改了会更好？",
+          "hint": "说出你的判断依据，而不是\"感觉\""
+        }
+      ]
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  }
+]

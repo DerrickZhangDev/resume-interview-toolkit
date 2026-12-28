@@ -1,0 +1,3605 @@
+[
+  {
+    "id": "tech-fe-closure",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "MDN 官方闭包文档 + JavaScript 规范（词法作用域）"
+    },
+    "body": {
+      "title": "说说什么是闭包，以及它带来的内存问题",
+      "keywords": [
+        "词法作用域",
+        "引用持有",
+        "内存泄漏"
+      ],
+      "whyAsked": "这题几乎必考，但面试官真正想听的不是背定义，而是你能不能说清\"闭包捕获的是变量本身还是值\"，以及知道什么时候会造成泄漏。",
+      "framework": "定义 → 成因 → 典型坑 → 规避",
+      "goodExample": "闭包是函数与其词法环境的组合：内层函数持有对外部变量的引用，即使外层已返回，那些变量仍存活。经典坑是循环里用 var 声明计数器，三个定时器最终打印同一个值——因为闭包捕获的是变量的引用而非当时的快照，解决办法是用 let 形成块级绑定，或 IIFE 传参。内存方面：DOM 事件回调里如果引用了大对象又不解绑，这个对象就跟着节点一起无法回收，正确做法是在卸载时 removeEventListener 或用 AbortController 统一取消。",
+      "badExample": "闭包就是函数里面套函数，可以让变量一直存在。好处是能保存状态，坏处是可能会内存泄漏，所以尽量少用闭包。",
+      "pitfalls": [
+        "说\"尽量少用闭包\"——现代框架处处是闭包，说少用等于没理解",
+        "分不清\"捕获引用\"和\"捕获值\"，答不出循环打印的经典现象",
+        "只讲定义不讲场景，答完面试官没法追问"
+      ],
+      "followUp": [
+        {
+          "question": "var 和 let 在循环里到底差在哪？",
+          "hint": "let 每次迭代生成新的词法绑定，var 只有一个函数级绑定"
+        },
+        {
+          "question": "闭包怎么实现私有变量？代价是什么？",
+          "hint": "WeakMap / Symbol 方案，以及无法被外部访问导致的调试成本"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-fe-eventloop",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "HTML 规范 Event Loops 章节 + MDN 并发模型"
+    },
+    "body": {
+      "title": "解释事件循环：宏任务、微任务和渲染的先后顺序",
+      "keywords": [
+        "microtask",
+        "渲染时机",
+        "任务饥饿"
+      ],
+      "whyAsked": "考察你对异步执行模型的真实理解。能画清楚\"一次 tick 里做了什么\"的人，排查线上卡顿问题时思路完全不同。",
+      "framework": "一次 tick：宏任务 → 清空微任务队列 → 判断是否渲染 → 下一个宏任务",
+      "goodExample": "一次事件循环取一个宏任务执行，执行完立即清空整个微任务队列（Promise.then、queueMicrotask 都在这里），然后浏览器判断是否需要渲染（requestAnimationFrame 在渲染前触发），再取下一个宏任务（setTimeout、事件回调、I/O）。所以 Promise 永远早于 setTimeout。还要注意微任务里继续产生微任务会把队列撑爆，导致页面一直不渲染，这在递归 Promise 里是真实踩过的坑。",
+      "badExample": "异步任务会放到队列里，等同步代码执行完之后再执行，Promise 比 setTimeout 快。",
+      "pitfalls": [
+        "只记\"Promise 比 setTimeout 快\"，说不出为什么",
+        "不知道每执行一个宏任务就会清空一次微任务队列",
+        "遗漏 requestAnimationFrame 在渲染前的时机"
+      ],
+      "followUp": [
+        {
+          "question": "怎么让一段耗时计算不卡住页面？",
+          "hint": "切分任务 + requestIdleCallback / scheduler.postTask"
+        },
+        {
+          "question": "Node 的事件循环和浏览器有什么不同？",
+          "hint": "Node 有 phases（timers/poll/check），微任务时机也不同"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-fe-perf",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Google Web Vitals / Core Web Vitals 官方指标"
+    },
+    "body": {
+      "title": "页面加载很慢，你怎么定位和解决？",
+      "keywords": [
+        "LCP",
+        "CLS",
+        "关键渲染路径"
+      ],
+      "whyAsked": "面试官想知道你是\"猜\"还是\"量\"。开口就答加缓存的人是初级，先答看指标、看火焰图、分层治理的人是中级以上。",
+      "framework": "先量化 → 再分层（网络 / 资源 / 渲染 / JS 执行）→ 逐个击破",
+      "goodExample": "先用 Lighthouse 和线上 Web Vitals 数据定位短板：如果 LCP 差，通常是首屏图片或阻塞渲染的 CSS；这时把 hero 图改 preload + WebP，CSS 做内联首屏样式。如果 CLS 差，是图片/广告没占好位，补 width/height 或 aspect-ratio。JS 体积大就做路由级 code split 和 tree shaking，并把长任务拆小块。上线后要用 RUM 持续监控，而不是只看本地一次跑分。",
+      "badExample": "慢的话可以加 CDN，把静态资源压缩一下，图片用懒加载，还有就是尽量少写代码。",
+      "pitfalls": [
+        "不分指标就给方案，\"加 CDN\"解决不了 JS 长任务",
+        "只讲手段不讲度量方式",
+        "优化完没有回归验证，说不出怎么证明有效"
+      ],
+      "followUp": [
+        {
+          "question": "LCP 和 FCP 的区别？",
+          "hint": "一个是最大内容、一个是首次内容，关注的用户感知不同"
+        },
+        {
+          "question": "长任务怎么拆？",
+          "hint": "yield to main thread，await scheduler.yield() 或 MessageChannel"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-be-concurrency",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "操作系统与数据库并发控制公开教材 + MySQL InnoDB 官方文档"
+    },
+    "body": {
+      "title": "多个线程同时扣库存，怎么保证不超卖？",
+      "keywords": [
+        "行锁",
+        "乐观锁 CAS",
+        "分布式锁"
+      ],
+      "whyAsked": "经典的高并发场景题。面试官在听你能否区分\"单机 JVM 锁\"和\"跨实例一致性\"，以及有没有考虑到锁粒度对性能的影响。",
+      "framework": "分层作答：DB 层原子更新 → 乐观锁 → 分布式锁 → 库存分段",
+      "goodExample": "最简单也最可靠的是把判断和更新合成一条原子 SQL：UPDATE stock SET num = num - 1 WHERE sku_id = ? AND num >= 1，用受影响行数判断是否成功，这一步由数据库的行锁保证，不需要应用层的锁。如果业务需要先读再改，就用版本号乐观锁（CAS），冲突时重试有限次数。跨服务才考虑 Redis 分布式锁，但必须加上唯一 token + 过期时间 + Redlock 的取舍讨论。超高热点 SKU 可以做库存分段或本地预扣 + 异步落库。",
+      "badExample": "加一个 synchronized 就行了，或者用 Redis 的 setnx 加个锁，改完再 del 掉。",
+      "pitfalls": [
+        "synchronized 只锁住单个 JVM，多实例部署照样超卖",
+        "Redis 锁忘记处理\"业务没执行完锁先过期\"，也没用 Lua 保证原子释放",
+        "一味加锁不考虑吞吐，热点商品会把整个 DB 打穿"
+      ],
+      "followUp": [
+        {
+          "question": "Redis 锁过期了但业务还没完怎么办？",
+          "hint": "看门狗续期 + 业务幂等，而不是无限加长过期时间"
+        },
+        {
+          "question": "乐观锁冲突很多怎么办？",
+          "hint": "库存分段 / 预扣异步化，降低单行争抢"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-be-index",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "MySQL 官方优化文档 + 《高性能 MySQL》索引章节"
+    },
+    "body": {
+      "title": "索引建了却不生效，可能是什么原因？",
+      "keywords": [
+        "最左前缀",
+        "回表",
+        "区分度"
+      ],
+      "whyAsked": "\"建了索引怎么没生效\"是后端最常被问的优化题。面试官想确认你会看执行计划，而不是凭感觉加索引。",
+      "framework": "先看执行计划 → 对常见失效场景逐条排查 → 反推索引设计",
+      "goodExample": "先 EXPLAIN 看 type 和 rows，再看 key_len 判断实际用了索引的几列。常见失效原因：违反最左前缀（联合索引 (a,b,c)，查询条件只有 b 就用不上）、在列上做了函数或隐式类型转换、用 != / NOT IN / 前置通配符 %xx、以及优化器判断回表代价太高直接走全表。解决办法是把高频过滤列放最左、避免索引列参与计算、必要时用覆盖索引避免回表。还要注意区分度太低的列（如性别）单独建索引基本没意义。",
+      "badExample": "可能是因为数据量太小，或者 SQL 写得不对，可以把 SQL 改简单一点，或者加 force index 强制走索引。",
+      "pitfalls": [
+        "一句 force index 了事，掩盖了真正的设计问题",
+        "不知道 EXPLAIN 里的 type/key_len 要看什么",
+        "忽略回表代价，以为走索引就一定快"
+      ],
+      "followUp": [
+        {
+          "question": "什么情况下全表扫描反而更快？",
+          "hint": "小表，或需读取超过一定比例的行时随机 IO 更贵"
+        },
+        {
+          "question": "什么是覆盖索引？",
+          "hint": "所需字段都在索引里，不需要回表"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-be-idempotent",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "分布式系统设计公开资料（幂等与重试设计）"
+    },
+    "body": {
+      "title": "接口如何保证幂等？重试导致的重复扣款怎么防？",
+      "keywords": [
+        "幂等键",
+        "去重表",
+        "状态机"
+      ],
+      "whyAsked": "这是从\"会写接口\"到\"设计过系统\"的分水岭。面试官想确认你吃过重试、超时、消息重复投递的亏。",
+      "framework": "唯一幂等键 + 去重存储 + 状态机校验 + 明确的返回语义",
+      "goodExample": "客户端或上游生成幂等键（bizId），服务端在唯一索引的去重表里先插入 —— 插进去才是第一次，唯一键冲突就返回上一次的最终结果，而不是再执行一次。对金额类操作必须配状态机：订单有 待支付/已支付/已退款 的明确流转，只有满足前置状态才允许推进，并用乐观锁版本号保证并发下的单次生效。同时消息消费端要自己做去重，因为 MQ 只保证至少一次投递。",
+      "badExample": "可以在数据库里查一下有没有这条记录，如果有就不处理了。或者用 Redis 设置一个 key 标记已经处理过。",
+      "pitfalls": [
+        "\"先查再插\"存在并发窗口，两个请求同时查到没有就都执行了",
+        "Redis 标记和 DB 写入不是原子的，Redis 挂掉就失去保护",
+        "幂等键用错了粒度（用了整个请求体而不是业务唯一号）"
+      ],
+      "followUp": [
+        {
+          "question": "第一次请求超时但成功了，第二次重试返回什么？",
+          "hint": "要返回首次最终状态，不能返回失败"
+        },
+        {
+          "question": "幂等数据保留多久？",
+          "hint": "按业务对账周期定，配合过期归档策略"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-algo-plan",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "Cracking the Coding Interview（McDowell）解题五步法"
+    },
+    "body": {
+      "title": "拿到一道算法题，你的解题流程是什么？",
+      "keywords": [
+        "复杂度分析",
+        "边界 case",
+        "先跑通再优化"
+      ],
+      "whyAsked": "面试官不想看你在沉默中硬憋最优解。他要看你能否把思考过程外化：先沟通约束、给暴力解、再优化、最后主动写测试。",
+      "framework": "澄清 → 举例子 → 暴力解 → 优化 → 写代码 → 走测试用例",
+      "goodExample": "第一步先问清输入规模和是否允许修改原数组，这决定了能不能用额外空间。第二步举个两三个元素的手写例子确认我理解对了。第三步先把最直白的解说出来并给出复杂度（比如 O(n²)），告诉面试官\"这个能过但显然不够好\"。第四步再从重复计算或单调性入手优化，比如用双指针或哈希把 O(n²) 降到 O(n)。写完主动走一遍：空输入、单元素、重复元素、全部相同这几个边界。",
+      "badExample": "（拿到题直接开始写，写完说我感觉没问题，复杂度应该是 O(n)。）",
+      "pitfalls": [
+        "沉默五分钟不给任何中间产出，面试官无法判断你的思考状态",
+        "跳过暴力解直接憋最优，最后卡住连分都没有",
+        "写完了不等面试官问，主动测试和复盘会明显加分"
+      ],
+      "followUp": [
+        {
+          "question": "如果数据规模扩大到内存放不下呢？",
+          "hint": "外排序 / 分治 / 位图"
+        },
+        {
+          "question": "这个解法的最坏情况是什么时候出现？",
+          "hint": "别只答平均复杂度"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-algo-sql",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "SQL 标准 + 主流数仓（Hive / BigQuery）公开文档"
+    },
+    "body": {
+      "title": "写 SQL：取出每个分组里排名前 N 的记录",
+      "keywords": [
+        "窗口函数",
+        "row_number vs rank",
+        "去重"
+      ],
+      "whyAsked": "数据岗的必考题。能否想到窗口函数，是\"会写查询\"和\"会做数据分析\"的分界。",
+      "framework": "ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...) 后在外层过滤",
+      "goodExample": "先在内层用窗口函数打序号：SELECT *, ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC) AS rn FROM emp，然后在外层 WHERE rn <= 3 过滤。要注意 row_number 会强行给唯一序号，如果同薪的人想并列进入前 3，应该改用 RANK()（会跳号）或 DENSE_RANK()（不跳号），这个区别要在答的时候主动讲清楚。",
+      "badExample": "可以用 GROUP BY 分组之后 ORDER BY salary 然后用 LIMIT 3。",
+      "pitfalls": [
+        "GROUP BY + LIMIT 只能拿到全表前 3，拿不到每组前 3",
+        "分不清 ROW_NUMBER / RANK / DENSE_RANK 的并列与跳号差异",
+        "忘了窗口函数在聚合前执行，想在 WHERE 里直接引用会报错"
+      ],
+      "followUp": [
+        {
+          "question": "数据量上亿时这个查询怎么优化？",
+          "hint": "分区裁剪 + 预聚合 + 合适的分布键"
+        },
+        {
+          "question": "窗口函数和 GROUP BY 的执行顺序？",
+          "hint": "WHERE → GROUP BY → 窗口函数 → ORDER BY"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-algo-ml",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "机器学习公开教材（过拟合与交叉验证章节）"
+    },
+    "body": {
+      "title": "模型在线上效果远差于离线，怎么排查？",
+      "keywords": [
+        "特征穿越",
+        "训练/serving 一致性",
+        "分布漂移"
+      ],
+      "whyAsked": "算法岗的\"实战题\"。面试官想确认你见过真实的线上链路，而不是只调过 sklearn。",
+      "framework": "先查一致性（能不能复现）→ 再查数据（分布与时间窗）→ 最后查泄露",
+      "goodExample": "先做 serving 一致性验证：把线上请求的特征原样落库，用离线模型重跑看能否复现同样结果，复现不了说明是特征工程在训练和预测两条链路上不一致（比如训练时用了 Python 的处理、线上用 Java 重写）。一致性没问题再看特征穿越：很多离线漂亮的模型其实用了预测时刻才知道的字段（如\"是否已退款\"）。最后做分布对比，看线上 PSI 是否漂移，并检查训练样本的采样时间窗是否覆盖了当前业务。",
+      "badExample": "可能是过拟合了，需要加一些正则化，也可以增加数据量，或者换一个更复杂的模型。",
+      "pitfalls": [
+        "只想过拟合，没想过\"一致性\"和\"特征穿越\"这两个最常见的真凶",
+        "答\"换更复杂模型\"，方向完全相反",
+        "没有提出可验证的排查顺序"
+      ],
+      "followUp": [
+        {
+          "question": "怎么防止特征穿越？",
+          "hint": "按时间切分数据集 + 特征回溯（point-in-time）"
+        },
+        {
+          "question": "怎么判断需不需要重训？",
+          "hint": "监控 PSI / AUC 衰减阈值，用影子流量验证"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-qa-design",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "ISTQB 测试用例设计公开大纲（等价类/边界值）"
+    },
+    "body": {
+      "title": "给\"上传头像\"功能设计测试用例，你怎么想？",
+      "keywords": [
+        "等价类",
+        "边界值",
+        "异常场景"
+      ],
+      "whyAsked": "考察系统性，不是看你能想出多少条。开口 tornado 式列举的人会被打断，按维度分组说的人显得有章法。",
+      "framework": "功能 → 边界 → 异常 → 安全 → 性能兼容性",
+      "goodExample": "按维度来：功能上，正常上传各类支持的格式并确认显示正确；边界上，尺寸上限/下限、文件大小临界（比如 5MB 限制，要测 4.9MB、5MB、5.1MB）、空文件；异常上，断网重试、上传中取消、格式不支持、文件损坏；安全上，伪装成图片的可执行文件、超大文件造成磁盘打满、越权上传他人目录；兼容上，不同浏览器和移动端的系统相册。最后还要确认失败时的提示是否清晰、能否重传。",
+      "badExample": "测试上传成功的情况，上传失败的情况，还有就是上传一个特别大的文件，再有就是格式不对的情况。",
+      "pitfalls": [
+        "想到哪说到哪，没有分类维度，说十条也像临时拼的",
+        "只测 happy path，完全没提安全和权限",
+        "边界值只说\"很大\"，没说临界点两侧"
+      ],
+      "followUp": [
+        {
+          "question": "用例太多了时间不够，你怎么取舍？",
+          "hint": "按风险等级排优先级，核心链路 + 高故障率模块优先"
+        },
+        {
+          "question": "线上漏测了怎么办？",
+          "hint": "复盘根因、补充回归用例、看要不要做灰度和监控"
+        }
+      ]
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-qa-auto",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "测试金字塔模型（Cohn）与 Google 测试博客公开文章"
+    },
+    "body": {
+      "title": "自动化测试怎么做才不会变成负担？",
+      "keywords": [
+        "测试金字塔",
+        "flakey test",
+        "CI 门禁"
+      ],
+      "whyAsked": "很多人简历写\"搭建自动化测试\"，一问就是\"写了一堆没人维护的脚本\"。面试官想听你懂成本和分层。",
+      "framework": "金字塔分层 + 稳定性治理 + 门禁卡点",
+      "goodExample": "先定分层：底层单元测试最多、最快，负责逻辑正确性；中间接口层测服务契约；顶部 UI/E2E 只覆盖关键路径，控制在十几个。稳定性比覆盖率更重要——抖动用例要么修要么删，否则大家习惯性重跑，整套体系就失去信任。落地方式是接 CI：PR 触发单元 + 接口测试，失败直接卡住合并；E2E 定时在预发跑。最后要量化收益，比如回归工时从两天降到两小时。",
+      "badExample": "我把所有功能都写了自动化脚本，每次发版前跑一遍，覆盖率达到了 80%。",
+      "pitfalls": [
+        "追求 UI 层全自动化，脚本脆得像纸，改一次页面全红",
+        "容忍 flakey 用例，最后没人看结果",
+        "只谈覆盖率的数字，不谈拦截了多少真实缺陷"
+      ],
+      "followUp": [
+        {
+          "question": "用例抖动怎么处理？",
+          "hint": "先查是不是异步等待/数据污染，修不了就 quarantined"
+        },
+        {
+          "question": "单元测试写多少合适？",
+          "hint": "盯核心逻辑分支，而不是盯百分比"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-ops-k8s",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid",
+        "senior"
+      ],
+      "source": "Kubernetes 官方文档（Workload / Probe / Resources）"
+    },
+    "body": {
+      "title": "Pod 一直 CrashLoopBackOff，你怎么排查？",
+      "keywords": [
+        "探针配置",
+        "资源限额",
+        "日志三板斧"
+      ],
+      "whyAsked": "运维岗的实操题。答\"重启试试\"和按证据链排查的人，一眼就能分开。",
+      "framework": "看事件 → 看日志 → 看配置（探针/资源/依赖）→ 看镜像本地是否能起",
+      "goodExample": "先看 kubectl describe pod 的 Events，通常能直接看到原因：镜像拉取失败、OOMKilled、还是 liveness 探针失败。日志要用 kubectl logs <pod> --previous 拿上一次崩溃的输出，这是关键一步。配置上重点查三个：liveness 探针的 initialDelaySeconds 是否小于应用启动时间（最常见的原因）、resources.limits 内存是否给小了、依赖的数据库/配置中心地址在容器网络里是否可达。还会在本地 docker run 同一镜像验证，排除是代码问题还是编排配置问题。",
+      "badExample": "先删掉 Pod 让它重新拉起，如果不行就看看日志，实在不行就扩容或者重启节点。",
+      "pitfalls": [
+        "不看 describe 的 Events，直接瞎猜",
+        "不知道 --previous 参数，拿不到崩溃瞬间的日志",
+        "没提探针初始延迟这个高频根因"
+      ],
+      "followUp": [
+        {
+          "question": "readiness 和 liveness 探针有什么区别？配错了会怎样？",
+          "hint": "前者影响流量接入，后者会影响重启，别把慢依赖塞进 liveness"
+        },
+        {
+          "question": "OOMKilled 和 OOM 有什么区别？",
+          "hint": "OOMKilled 是容器超 limits 被 cgroup 杀，OOM 是宿主机内存不足触发内核 OOM killer"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-ops-oncall",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "SRE 实践（Google SRE Book）公开内容"
+    },
+    "body": {
+      "title": "线上服务突然大量 500，你的处置顺序是什么？",
+      "keywords": [
+        "先止损",
+        "SLO",
+        "复盘文化"
+      ],
+      "whyAsked": "考的是优先级：先止损还是先找根因？有经验的人一定回答\"先止损\"。以及是否会做无责复盘。",
+      "framework": "止损（回滚/降级/限流）→ 定位 → 恢复 → 复盘",
+      "goodExample": "第一步永远是止损，而不是查原因：先看变更记录，如果有最近的发布就先回滚，同时按预案做降级或限流保住核心链路。止损后通过监控分层定位——先看是全局还是单实例，再顺着网关、应用、依赖、基础资源往下查。恢复后必须写复盘：明确触发条件、影响面、时间线，改进项要有负责人和截止时间。我特别看重一点：复盘是无责的，目的是修系统而不是找人，否则下次没人敢上报。",
+      "badExample": "立刻去服务器上看日志，找出报错的那行代码，然后紧急改掉上线修复。",
+      "pitfalls": [
+        "坚持先定位再处理，故障窗口被拖长",
+        "止损手段只知道重启",
+        "把复盘写成追责会，团队之后不再主动上报"
+      ],
+      "followUp": [
+        {
+          "question": "回滚和降级怎么选？",
+          "hint": "变更引起优先回滚，依赖/容量问题选降级限流"
+        },
+        {
+          "question": "怎么避免下次再发生？",
+          "hint": "加监控告警、灰度发布、压测基线、自动化预案"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-ai-rag",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Retrieval-Augmented Generation 原始论文 + 主流向量库公开实践"
+    },
+    "body": {
+      "title": "做一个企业知识库问答，RAG 链路怎么设计？",
+      "keywords": [
+        "切分策略",
+        "混合检索",
+        "重排 rerank"
+      ],
+      "whyAsked": "2026 年 AI 岗的高频题。面试官想确认你知道 RAG 的瓶颈不在模型，而在检索质量，也想知道你怎么评测。",
+      "framework": "文档处理 → 检索链路 → 生成控制 → 评测闭环",
+      "goodExample": "先切瀑布就决定了上限：不能粗暴按字符切，要按文档语义结构（标题层级）切，并对表格单独处理，配 overlap 减少跨块信息丢失。检索用混合方案——向量召回管语义，BM25 管关键词精确匹配，再用 rerank 模型重排取 top-k，这一步对准确率提升最明显。生成侧要强制引用来源、并要求模型在检索不到时明确说\"不知道\"。最后是评测：搭一批带标准答案的问题集，分别测召回率和答案正确率，否则所有优化都是凭感觉。",
+      "badExample": "把文档全部切块存进向量数据库，用户提问的时候就做相似度检索，把检索结果拼到 prompt 里让大模型回答。",
+      "pitfalls": [
+        "只做纯向量检索，专有名词查不准",
+        "没有 rerank，top-k 里混着噪声反而拉低答案质量",
+        "不做评测集，改了 prompt 不知道是变好还是变差",
+        "模型编内容时不设\"检索不到就说不知道\"的约束"
+      ],
+      "followUp": [
+        {
+          "question": "检索召回不高，有哪些改法？",
+          "hint": "查询改写HyDE、多路召回、父子块检索、元数据过滤"
+        },
+        {
+          "question": "怎么防止模型编造？",
+          "hint": "引用溯源 + 答案必须在上下文中可支持 + 拒绝回答机制"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-ai-agent",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "LLM Agent 工程实践公开分享（工具调用与评测）"
+    },
+    "body": {
+      "title": "Agent 场景里如何控制成本、延迟和不可控性？",
+      "keywords": [
+        "工具收敛",
+        "分级模型",
+        "失败兜底"
+      ],
+      "whyAsked": "考工程判断力。能做出 demo 的人很多，能把它做成可上线的产品的人是少数，区别就在这三个词上。",
+      "framework": "先要不要 Agent → 工具收敛 → 分级路由 → 观测与兜底",
+      "goodExample": "第一步是问\"这个任务真的需要 Agent 吗\"，很多场景用固定编排 + 一次 LLM 调用就能解决，成本和稳定性都好得多。确实用 Agent 的话要做三件事：一是工具收敛，工具越少越可靠，每个工具的入参要用 JSON Schema 严格约束并限制副作用；二是模型分级路由，简单步骤用小模型、复杂推理才上大模型，并做结果缓存；三是可观测与兜底，把每一步的调用链路打点，失败时有人工接管或降级到规则路径。",
+      "badExample": "用 ReAct 框架让它自己循环思考调用工具，设置一个最大步数避免死循环就可以了。",
+      "pitfalls": [
+        "什么问题都上 Agent，明明一个工作流就能干完",
+        "工具给了一大堆，模型选错工具的概率直线上升",
+        "没有观测和兜底，线上出错完全黑盒"
+      ],
+      "followUp": [
+        {
+          "question": "怎么评测 Agent 效果？",
+          "hint": "任务成功率 + 步数成本 + 回归测试集，别只看 demo"
+        },
+        {
+          "question": "用户让 Agent 执行危险操作怎么办？",
+          "hint": "高危动作人工确认 + 权限白名单 + 沙箱执行"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-fe-https",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "TLS 1.2/1.3 RFC + MDN HTTPS 文档"
+    },
+    "body": {
+      "title": "HTTPS 的握手过程？为什么混合加密？",
+      "keywords": [
+        "非对称交换密钥",
+        "对称加密通信",
+        "证书链"
+      ],
+      "whyAsked": "考察网络基础的真实掌握度。答得出\"非对称交换密钥、对称加密数据\"并解释为什么，说明你理解了性能与安全的平衡。",
+      "framework": "为什么混合 → 握手流程 → 证书验证 → TLS 1.3 的改进",
+      "goodExample": "纯对称加密没法安全地把密钥告诉对方，纯非对称加密又太慢，所以混合：握手阶段用非对称算法（ECDHE）协商出会话密钥，之后的数据传输用对称加密。握手流程：客户端发随机数和支持的加密套件 → 服务端返回证书和随机数 → 客户端验证证书链（是否信任 CA、域名是否匹配、是否过期吊销），生成预主密钥并用公钥加密发送 → 双方用三个随机数算出会话密钥。TLS 1.3 把往返从 2-RTT 压到 1-RTT，并砍掉了一大批不安全套件。",
+      "badExample": "HTTPS 就是 HTTP 加上加密，用公钥加密私钥解密，比 HTTP 安全，所以现在都用 HTTPS。",
+      "pitfalls": [
+        "全程用非对称加密——不了解性能代价，也没提混合加密",
+        "不知道证书验证在验什么：CA 信任链、域名、有效期",
+        "说不出 TLS 1.3 快在哪（握手往返减少 + 0-RTT 恢复）"
+      ],
+      "followUp": [
+        {
+          "question": "中间人攻击在什么环节被防住的？",
+          "hint": "证书验证环节，公钥基础设施保证你拿到的确实是服务端的公钥"
+        },
+        {
+          "question": "抓包工具为什么能看到 HTTPS 明文？",
+          "hint": "信任了自签 CA 证书，等于主动引入了中间人"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-react-rerender",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "React 官方文档（Thinking in React / useMemo）"
+    },
+    "body": {
+      "title": "React 组件为什么会在你没改数据时也重新渲染？怎么治理？",
+      "keywords": [
+        "父组件渲染传导",
+        "引用相等性",
+        "memo 与依赖收集"
+      ],
+      "whyAsked": "区分\"会用 React\"和\"理解 React\"。能讲清渲染机制的人，写列表页和复杂表单时 bug 明显更少。",
+      "framework": "什么时候会渲染 → 为什么多余 → 三层治理手段",
+      "goodExample": "组件渲染的触发只有两类：自身 state 变化、或父组件渲染（不管传给它的 props 变没变）。所以\"没改数据也渲染\"通常是父组件因别的原因渲染、整棵子树跟着重跑。治理分三层：结构上，把高频变化的部分拆成独立组件缩小渲染范围；数据上，避免在渲染函数里每次新建对象/数组/函数，props 里的内联函数和字面量会让 memo 失效，可用 useCallback/useMemo 稳定引用；最后用 React.memo / shouldComponentUpdate 按需跳过，配合 Profiler 验证收益，而不是无脑全包。",
+      "badExample": "React 性能不好，动不动就重渲染，所以要多用 useMemo 和 useCallback 包起来。",
+      "pitfalls": [
+        "不知道\"父渲染 → 子全渲染\"这个默认行为，把锅甩给框架",
+        "以为 memo 能隔断一切，实际上 props 引用不稳时它形同虚设",
+        "优化不度量，说不出用 Profiler 看过火焰图"
+      ],
+      "followUp": [
+        {
+          "question": "key 的作用？用数组下标会怎样？",
+          "hint": "key 是复用与 diff 的身份标识，下标在插入删除时会错位复用状态"
+        },
+        {
+          "question": "状态该放哪：全局 store 还是局部 state？",
+          "hint": "默认局部，出现跨树共享或服务端同步再上提"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-security",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "OWASP Web 安全测试指南（XSS/CSRF 章节）"
+    },
+    "body": {
+      "title": "XSS 和 CSRF 的攻击原理与防御分别是什么？",
+      "keywords": [
+        "注入脚本",
+        "伪造请求",
+        "Cookie SameSite"
+      ],
+      "whyAsked": "安全是底线题。面试官想确认你分得清\"XSS 偷数据、CSRF 借身份\"，以及防御手段各自针对哪个环节。",
+      "framework": "攻击目标 → 注入路径 → 对应防御 → 纵深组合",
+      "goodExample": "XSS 是把恶意脚本注入页面：存储型把脚本写进数据库（如评论区），反射型藏在 URL 参数里，所有人都执行攻击者的代码。防御核心是不让数据当代码执行：输出按 HTML/属性/JS 上下文转义，富文本走白名单过滤，再用 CSP 兜底。CSRF 是借用户的登录态伪造请求：用户在 A 站登录着，访问恶意 B 站时 B 偷偷向 A 发请求，Cookie 会自动带上。防御是让\"第三方站点发不出有效请求\"：SameSite Cookie、CSRF Token 校验、校验 Origin/Referer。两者经常组合防护，不能只做其一。",
+      "badExample": "XSS 是跨站脚本攻击，CSRF 是跨站请求伪造，都要做好安全防护，比如过滤输入和验证 token。",
+      "pitfalls": [
+        "只会背全称，说不清两者攻击对象不同：一个是注入执行，一个是借身份",
+        "以为前端过滤就够，不知道存储型 XSS 的源头在服务端入库",
+        "不知道 SameSite 属性，只背 CSRF Token"
+      ],
+      "followUp": [
+        {
+          "question": "HttpOnly 防 XSS 吗？",
+          "hint": "只防 Cookie 被 JS 读走，防不了脚本执行本身"
+        },
+        {
+          "question": "token 放 localStorage 放 Cookie 哪个好？",
+          "hint": "localStorage 有 XSS 读取风险，Cookie 配 HttpOnly+SameSite 是主流"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-cache-http",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "HTTP RFC 9111（缓存控制）+ MDN HTTP Caching"
+    },
+    "body": {
+      "title": "浏览器缓存策略讲一讲：强缓存和协商缓存怎么配合？",
+      "keywords": [
+        "Cache-Control",
+        "ETag",
+        "hash 指纹"
+      ],
+      "whyAsked": "工程部署的常识题。配过 CI/CD 的人会把它和文件指纹、发布策略串起来讲，一眼就能看出有没有实战。",
+      "framework": "命中顺序 → 头部字段 → 与构建产物结合的实践",
+      "goodExample": "浏览器先看强缓存：Cache-Control 的 max-age 没过期就直接用本地副本，不发请求（配合 immutable 更激进）。过期后走协商缓存：带 If-None-Match（ETag）或 If-Modified-Since 问服务器，资源没变返回 304 继续用本地，变了返回 200 和新内容。工程实践是分层：带内容 hash 的 JS/CSS 设一年强缓存，index.html 设 no-cache 保证每次协商，这样既能长期缓存又能秒级发布新版本。",
+      "badExample": "缓存就是浏览器把页面存下来，下次打开快一点，可以用 Ctrl+F5 强制刷新清掉。",
+      "pitfalls": [
+        "只背字段名，说不出协商缓存\"省流量不省请求\"的本质",
+        "不知道 ETag 和 Last-Modified 同时存在时 ETag 优先",
+        "没结合文件指纹讲发布场景，停留在背题层面"
+      ],
+      "followUp": [
+        {
+          "question": "no-cache 和 no-store 区别？",
+          "hint": "前者可缓存但需协商验证，后者完全不存"
+        },
+        {
+          "question": "发了新版本用户还在跑旧代码怎么办？",
+          "hint": "HTML 不强缓存 + 接口灰度兼容旧版本资源"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-engine-gc",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid"
+      ],
+      "source": "V8 官方博客（垃圾回收）+ Chrome DevTools 内存文档"
+    },
+    "body": {
+      "title": "V8 是怎么回收内存的？页面内存持续上涨怎么排查？",
+      "keywords": [
+        "分代回收",
+        "Detached DOM",
+        "堆快照对比"
+      ],
+      "whyAsked": "中级前端的分水岭题。会看 Memory 面板、能拿堆快照对比的人，才是真处理过线上内存问题。",
+      "framework": "分代模型 → 常见泄漏源 → 排查三板斧",
+      "goodExample": "V8 把堆分新生代和老生代：新生代用 Scavenge 算法快速复制存活对象，老生代用标记-清除加标记-整理，并发增量标记减少卡顿。内存持续上涨大概率是泄漏，常见源：被全局变量或闭包长期持有的大对象、Detached DOM（节点从文档移除了但 JS 变量还引用着）、没解绑的事件监听和定时器。排查三板斧：Task Manager 看总内存趋势 → Allocation Timeline 抓分配热点 → 堆快照做两次对比，找 detached 和持续增长的对象，顺着 retainer 链找谁攥着不放。",
+      "badExample": "内存满了会自动垃圾回收，泄漏的话重启浏览器就好了，写代码时注意别定义太多变量。",
+      "pitfalls": [
+        "只知道\"自动回收\"，说不出分代和标记清除的基本模型",
+        "排查手段只有重启，没提堆快照对比",
+        "没提事件监听、定时器这些高频泄漏源"
+      ],
+      "followUp": [
+        {
+          "question": "WeakMap 和内存回收的关系？",
+          "hint": "弱引用不阻止回收，适合做元数据关联"
+        },
+        {
+          "question": "怎么在 CI 里防内存泄漏回归？",
+          "hint": "Headless 跑关键路径后断言堆增量阈值"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-build",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Vite/esbuild/webpack 官方文档（构建原理章节）"
+    },
+    "body": {
+      "title": "Vite 为什么启动快？和 webpack 的核心区别是什么？",
+      "keywords": [
+        "按需编译",
+        "原生 ESM",
+        "生产打包回源"
+      ],
+      "whyAsked": "考察对构建工具的理解深度，而不是会不会配。答得出\"开发按需、生产打包\"两阶段的人，说明真懂。",
+      "framework": "开发模式差异 → 生产模式殊途同归 → 预构建的作用",
+      "goodExample": "webpack 是先把整个依赖图打包成 bundle 再启动，项目越大冷启动越慢；Vite 开发态直接起一个静态服务器，按请求做按需编译——浏览器按 ESM 请求哪个模块就现场编译哪个，所以启动几乎和项目大小无关。对 node_modules 里 CommonJS 依赖用 esbuild 做预构建转成 ESM 并合并请求。生产环境 Vite 也会用 Rollup 真打包，因为浏览器裸加载几百个模块反而更慢——所以准确说法是\"Vite 开发快，生产与 webpack 殊途同归，都是产物优化\"。",
+      "badExample": "Vite 快是因为它是新工具用了新技术，webpack 慢是因为包太大，所以新项目都用 Vite。",
+      "pitfalls": [
+        "以为生产环境也是浏览器直接加载源码，不了解 Rollup 打包阶段",
+        "不知道预构建是为了处理 CommonJS 和减少请求碎块",
+        "只会说快，说不出\"快在哪一环\"（依赖图遍历 → 按需请求）"
+      ],
+      "followUp": [
+        {
+          "question": "为什么开发态不打包，生产态又要打包？",
+          "hint": "产物数量与瀑布请求、tree-shaking、压缩在生产的收益"
+        },
+        {
+          "question": "首屏反而变慢的可能原因？",
+          "hint": "模块瀑布请求、缺预打包合并，需分析网络面板"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-cross",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "MDN CORS 文档 + Fetch 规范（预检请求）"
+    },
+    "body": {
+      "title": "跨域的根因是什么？CORS 简单请求和预检请求的区别？",
+      "keywords": [
+        "同源策略",
+        "预检 OPTIONS",
+        "凭据凭证"
+      ],
+      "whyAsked": "高频基础题。能不能讲清\"跨域是浏览器行为、响应到了但 JS 拿不到\"，直接区分背题与理解。",
+      "framework": "同源策略本质 → 简单 vs 预检 → 带凭据的坑",
+      "goodExample": "同源策略是浏览器的安全机制：不同源（协议、域名、端口任一不同）的响应默认不让页面 JS 读取——注意请求其实发出去了，是结果被拦。CORS 是服务端用响应头（Access-Control-Allow-Origin 等）声明允许哪些源访问。简单请求（GET/POST + 少数安全头）直接发送；否则浏览器先发 OPTIONS 预检，服务端应答允许的方法、头和有效期（Access-Control-Max-Age），通过才发正式请求。带 Cookie 时必须 credentials: include，且 Allow-Origin 不能是 *，要回显具体源——这是实践中最常见的坑。",
+      "badExample": "跨域是请求被浏览器拦截了发不出去，后端设置 Access-Control-Allow-Origin: * 就解决了。",
+      "pitfalls": [
+        "说\"请求发不出去\"，没理解拦截发生在读取响应环节",
+        "不知道带凭据时通配符 * 无效，必须精确回显源",
+        "没提预检请求的缓存与 OPTIONS 方法学问"
+      ],
+      "followUp": [
+        {
+          "question": "为什么 img/script 标签不受同源限制？",
+          "hint": "历史遗留的豁免资源，JSONP 就钻的这个空子"
+        },
+        {
+          "question": "开发环境怎么绕过跨域？",
+          "hint": "devServer 代理，生产用网关统一转发"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-fe-mobile",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "移动 Web 适配公开实践（viewport / rem / vw）"
+    },
+    "body": {
+      "title": "移动端适配有哪些方案？1px 边框问题怎么来的怎么解？",
+      "keywords": [
+        "rem 与 viewport",
+        "rpx 方案",
+        "物理像素比"
+      ],
+      "whyAsked": "小程序和 H5 岗常问。答得出 DPR 概念的人，说明对渲染管线有认知，不是只会抄配置。",
+      "framework": "适配对象（等比 vs 流式）→ 主流方案对比 → 1px 成因与解法",
+      "goodExample": "适配本质是在\"等比缩放\"和\"流式布局\"之间选比例：rem 方案按屏宽动态设根字号实现等比，vw 直接把设计稿映射成视口单位；flex/grid 做流式，图文区弹性伸缩。1px 问题的根因是物理像素比：CSS 的 1px 在 DPR=3 的屏上画成 3 个物理像素，看起来偏粗。解法：用伪元素 scale(0.33) 收缩、或用 box-shadow 模拟、媒体查询按 DPR 调整；小程序里 rpx 由框架做了折算，但要清楚它同样是按屏宽等比的逻辑像素。",
+      "badExample": "用 rem 就行了，把设计稿换算一下，1px 的问题用 0.5px 写一下就好了。",
+      "pitfalls": [
+        "不知道 1px 粗是因为 DPR，0.5px 在部分安卓上不生效",
+        "分不清 rem 等比和 flex 流式的适用场景",
+        "没说过 viewport meta 与缩放的关系"
+      ],
+      "followUp": [
+        {
+          "question": "设计稿 750 宽，vw 方案怎么换算？",
+          "hint": "100vw=750 设计像素，1 设计像素 = 100/750 vw"
+        },
+        {
+          "question": "刘海屏安全区怎么处理？",
+          "hint": "env(safe-area-inset-*) 填充关键交互区"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-cache3",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Redis 官方文档 + 缓存模式公开实践（Cache Aside）"
+    },
+    "body": {
+      "title": "缓存穿透、击穿、雪崩分别是什么？怎么防？",
+      "keywords": [
+        "布隆过滤器",
+        "互斥重建",
+        "多级过期"
+      ],
+      "whyAsked": "Redis 面试的保留节目。三个词一字之差，能把三者区分开并给出对应方案的人不算多，是有效筛选题。",
+      "framework": "三个词的定义差异 → 对应方案 → 主动兜底设计",
+      "goodExample": "穿透是查\"根本不存在的数据\"，缓存永远不命中全打到 DB——用布隆过滤器前置拦截，或对空结果做短 TTL 缓存。击穿是\"某个热点 key 恰好过期\"，瞬间大并发同时回源——用互斥锁只放一个请求去重建缓存，其余等待，或热点 key 逻辑过期不删除。雪崩是\"大量 key 同时过期或 Redis 整体不可用\"——过期时间加随机抖动、多级缓存（本地 + Redis）、限流降级预案。三者共同点是\"DB 突然承接全部流量\"，防御思路都是别让回源同时发生。",
+      "badExample": "穿透是缓存过期了，击穿是数据太多缓存放不下，雪崩是 Redis 挂了，可以加内存和重启解决。",
+      "pitfalls": [
+        "三个概念混着说，方案张冠李戴",
+        "只知道加缓存不知道布隆过滤器，或不知道布隆过滤器有误判率",
+        "没提兜底：Redis 挂了要不要熔断 DB 保护"
+      ],
+      "followUp": [
+        {
+          "question": "缓存和数据库的一致性怎么保证？",
+          "hint": "Cache Aside：更新 DB 后删缓存，讨论延迟双删"
+        },
+        {
+          "question": "布隆过滤器为什么有误判？",
+          "hint": "哈希位共享导致可能误判存在，不会误判不存在"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-mq",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "RocketMQ / Kafka 官方文档（可靠性投递章节）"
+    },
+    "body": {
+      "title": "用 MQ 做异步处理，消息丢了、重复了、积压了分别怎么办？",
+      "keywords": [
+        "至少一次",
+        "消费幂等",
+        "扩容与降级"
+      ],
+      "whyAsked": "三个问题对应 MQ 使用的三大纪律。全经历过的人会按\"生产端、Broker、消费端\"分段作答，条理立刻出来。",
+      "framework": "三段链路分别治理 → 丢失 / 重复 / 积压",
+      "goodExample": "丢失分三段防：生产端用同步发送 + 重试 + 确认；Broker 配刷盘与主从复制策略；消费端关自动提交，业务处理成功后再提交位点。重复不可避免（至少一次投递是常态），所以消费端必须幂等：唯一业务键去重表或状态机校验。积压先定位原因：消费逻辑变慢（慢 SQL、外部依赖）就优化单条耗时，或扩消费者实例（注意分区/队列数上限）；如果是脏数据导致反复失败，跳过并记录死信队列后续补偿；极端情况启用降级方案先保证主链路。",
+      "badExample": "消息丢失就加重试，重复就消费者判断一下，积压就多加几个消费者，一般不会出这些问题。",
+      "pitfalls": [
+        "不知道重试会造成重复投递，所以幂等不是可选项而是必需",
+        "积压只会说加机器，不知道队列分区数限制消费者并行度",
+        "没提死信队列和最终对账"
+      ],
+      "followUp": [
+        {
+          "question": "怎么保证消息有序？",
+          "hint": "按业务键路由到同一队列，牺牲并行度换顺序"
+        },
+        {
+          "question": "延迟消息的原理？",
+          "hint": "定时轮或按延迟等级分 topic，到期再投"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-tx-distributed",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "分布式事务公开实践（2PC / TCC / 本地消息表 / Saga）"
+    },
+    "body": {
+      "title": "下单要同时扣库存、清购物车、发优惠券，跨服务数据一致性怎么做？",
+      "keywords": [
+        "最终一致",
+        "本地消息表",
+        "对账补偿"
+      ],
+      "whyAsked": "考察架构判断：能不能顶住压力不选\"强一致\"，并说清最终一致的实现与兜底。这题答得好坏直接反映设计经验。",
+      "framework": "先问能否避免分布式事务 → 方案谱系 → 兜底对账",
+      "goodExample": "先审视业务能不能接受最终一致——订单场景绝大多数可以。能接受就用\"本地消息表 + 事务消息\"：主事务和消息记录在同一个本地事务里落库，再由后台任务把消息投给下游，各服务自己消费并保证幂等，失败重试直到成功或进人工处理。要求同步强一致的场景才上 TCC（Try-Confirm-Cancel，各服务实现两阶段接口），代价是业务侵入大。兜底必须有：定时对账任务核对两边数据，差异进补偿或告警。反面教材是\"每个服务里包一个事务再祈祷\"，那是伪一致性。",
+      "badExample": "用一个分布式事务管理器把三个服务的事务管起来，回滚的时候一起回滚，就能保证一致性。",
+      "pitfalls": [
+        "张口就是 2PC/XA，不考虑性能和业务侵入，也不提最终一致",
+        "没提幂等——重试必然带来重复，方案就不成立",
+        "没有对账兜底，最终一致最终不了"
+      ],
+      "followUp": [
+        {
+          "question": "TCC 的空回滚和悬挂怎么处理？",
+          "hint": "事务状态表记录阶段，Cancel 前查 Try 是否执行"
+        },
+        {
+          "question": "对账任务发现有差异怎么处理？",
+          "hint": "按业务规则自动补偿，复杂场景转人工，差异要可追溯"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-mvcc",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "MySQL InnoDB 官方文档（锁与事务章节）"
+    },
+    "body": {
+      "title": "MySQL 的事务隔离级别有哪些？InnoDB 怎么实现的？",
+      "keywords": [
+        "MVCC",
+        "ReadView",
+        "间隙锁"
+      ],
+      "whyAsked": "数据库面试的地基题。能讲到 ReadView 和 undo log 的人，排查死锁和数据不一致时才有工具。",
+      "framework": "并发问题谱系 → 隔离级别 → MVCC 与锁的实现分工",
+      "goodExample": "并发读会带来脏读、不可重复读、幻读，隔离级别从读未提交到串行化逐级解决。InnoDB 默认可重复读，靠 MVCC 实现：每行带隐藏的事务 id 和回滚指针，读时依据 ReadView 判断该版本对自己是否可见，从而做到不加锁的一致性读。但 RR 并不能完全消除幻读——当前读（for update、update）要靠临键锁（行锁 + 间隙锁）锁住范围。实践中要理解：快照读走 MVCC，当前读走锁，混用时要小心死锁，InnoDB 会自动检测并回滚代价小的事务。",
+      "badExample": "有四种隔离级别，MySQL 默认是可重复读，能防止脏读，InnoDB 性能好所以大家都用它。",
+      "pitfalls": [
+        "说不出 MVCC 的实现要点：版本链 + ReadView 可见性判断",
+        "以为可重复读完全解决幻读，不知道当前读要靠间隙锁",
+        "没提 undo log 支撑回滚和一致性读"
+      ],
+      "followUp": [
+        {
+          "question": "update 语句是快照读还是当前读？",
+          "hint": "当前读，读到最新已提交版本并加锁"
+        },
+        {
+          "question": "线上死锁怎么排查？",
+          "hint": "show engine innodb status 看 LATEST DETECTED DEADLOCK"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-ratelimit",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "限流算法公开实践（计数器 / 漏桶 / 令牌桶）"
+    },
+    "body": {
+      "title": "接口要限流，有哪些算法？各自的优缺点和落地方式？",
+      "keywords": [
+        "固定窗口",
+        "滑动窗口",
+        "令牌桶"
+      ],
+      "whyAsked": "稳定性建设的基本功。能把算法和\"放在哪一层做\"（网关/应用/分布式）连起来讲的人更可信。",
+      "framework": "算法对比 → 单机 vs 分布式 → 限流后的行为设计",
+      "goodExample": "固定窗口计数最简单但有临界突刺问题（两个窗口交界处可能放过两倍流量）；滑动窗口把窗口切细统计，缓解突刺；漏桶恒定速率整流；令牌桶允许突发（预存令牌），最贴合真实流量的\"平均限速、容忍脉冲\"。单机用 Guava RateLimiter 类似实现即可；分布式用 Redis + Lua 保证取令牌的原子性，或网关层直接配。限流触发的行为要设计好：快速失败给明确错误码、还是排队等待，核心接口可以配降级开关。设置阈值要基于压测而不是拍脑袋。",
+      "badExample": "限流就是统计一下每秒的请求数，超过就拒绝，可以用 Redis 的计数器实现，很简单。",
+      "pitfalls": [
+        "只会固定窗口，不知道临界突刺问题",
+        "说不出令牌桶为什么更适合突发流量",
+        "分布式场景用本地计数器，多实例阈值直接失效"
+      ],
+      "followUp": [
+        {
+          "question": "限流、熔断、降级的区别？",
+          "hint": "限流控入口流量，熔断断开故障依赖，降级牺牲非核心功能"
+        },
+        {
+          "question": "Redis 限流本身挂了怎么办？",
+          "hint": "本地兜底阈值 + fail-open/fail-close 的业务决策"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-db-split",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "分库分表公开实践（ShardingSphere / Vitess）"
+    },
+    "body": {
+      "title": "单表数据量过亿，你会怎么做？分库分表的坑聊一聊。",
+      "keywords": [
+        "分片键",
+        "跨片查询",
+        "数据迁移"
+      ],
+      "whyAsked": "中级往高级走的必考题。面试官想听的是\"先别急着分\"，先做索引、归档、读写分离，再谈分片，以及分片后的代价。",
+      "framework": "先非侵入优化 → 分片键选择 → 分片后的代价清单 → 迁移方案",
+      "goodExample": "第一步不是分表：先确认索引合理、冷热分离（历史数据归档）、大字段拆出、必要时读写分离，很多\"亿级表\"是没做归档的假象。真要分片：选好分片键是成败关键，按最高频查询路由（订单按用户 id），保证绝大多数查询单片命中；哈希分片均匀但扩容要迁移，范围分片好扩但有热点。代价要心里有数：跨片 join 基本不可用、跨片分页要归并、全局唯一 id 要换发号器、分布式事务变复杂。迁移用双写 + 全量校验 + 灰度切流，随时可回退。",
+      "badExample": "数据量大了就分库分表，按时间分就行，分成很多张表性能就好了。",
+      "pitfalls": [
+        "上来就分表，没考虑归档和索引优化这些低成本手段",
+        "分片键随意选，导致高频查询要扫全部分片",
+        "没提扩容和数据迁移，方案只做了一半"
+      ],
+      "followUp": [
+        {
+          "question": "为什么不用 Elasticsearch 或 TiDB？",
+          "hint": "按查询模式选存储，聚合检索型需求本来就不适合 MySQL 分片"
+        },
+        {
+          "question": "分布式 id 为什么不用自增？",
+          "hint": "分片后自增冲突，用雪花算法等发号器，注意时钟回拨"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-apis",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "REST API 设计公开实践（错误码 / 版本化 / 分页）"
+    },
+    "body": {
+      "title": "设计一个对外开放的 REST API，你会注意什么？",
+      "keywords": [
+        "资源建模",
+        "错误码体系",
+        "向后兼容"
+      ],
+      "whyAsked": "考察工程素养：是按\"能跑通\"设计，还是按\"别人要长期使用\"设计。开放 API 的每个细节都会被放大。",
+      "framework": "资源与语义 → 错误码与文档 → 版本化与兼容 → 安全与限流",
+      "goodExample": "资源建模用名词复数、HTTP 动词表达语义，嵌套不超过两层；分页、排序、过滤用统一参数约定。错误要有体系：HTTP 状态码管大类，body 里业务错误码 + 人类可读的 message + 追踪 id，方便排查。兼容性是开放 API 的生命线：只增不删字段、新增可选参数不破坏旧调用，破坏性变更走版本化（/v2 或 Header 版本）。安全上 OAuth2 授权 + 按应用限流配额。最后文档即契约：OpenAPI 规范自动生成文档和 SDK，变更记录透明。",
+      "badExample": "按照 RESTful 的规范写接口就行，GET 查询 POST 创建，返回 JSON，加上文档说明。",
+      "pitfalls": [
+        "只谈动词资源，不谈兼容性——开放 API 最大的成本是破坏兼容",
+        "错误码混乱，没有追踪 id，用户报障无法定位",
+        "没提限流配额，开放 API 被刷是常态"
+      ],
+      "followUp": [
+        {
+          "question": "PUT 和 PATCH 的区别？",
+          "hint": "全量替换 vs 部分更新，幂等性语义不同"
+        },
+        {
+          "question": "接口变更怎么通知调用方？",
+          "hint": "版本公告 + 弃用周期 + 响应头提示"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-threadpool",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "线程池设计公开教材（Java 并发 / 各语言池化模型）"
+    },
+    "body": {
+      "title": "线程池的核心参数怎么设置？任务提交后被拒绝怎么办？",
+      "keywords": [
+        "核心线程数",
+        "队列与拒绝策略",
+        "CPU 密集 vs IO 密集"
+      ],
+      "whyAsked": "并发基础题。参数公式只是入场券，能结合业务类型和压测调整的人才是真会。",
+      "framework": "参数清单 → 分类估算 → 拒绝策略 → 动态调参与监控",
+      "goodExample": "核心参数：核心线程数、最大线程数、队列容量、拒绝策略、存活时间。粗估公式：CPU 密集型约等于核数，IO 密集型按核数 × (1 + 等待/计算比)，但公式只是起点——最终以压测为准，盯吞吐和延迟的拐点。拒绝策略按业务选：重要任务用调用者执行（不丢但拖慢上游），可丢弃的用丢弃 + 计数告警。实践中更重要的是监控队列水位和活跃线程数，支持动态调参（改配置不重启），很多线上事故是队列无界堆积导致内存爆掉——队列容量必须有界。",
+      "badExample": "核心线程数设 CPU 核数，最大线程数设两倍，队列用 LinkedBlockingQueue 默认的，拒绝策略默认的就行。",
+      "pitfalls": [
+        "无界队列 + 默认拒绝策略，高峰期内存堆积直接 OOM",
+        "只会背公式，说不出 IO 密集场景为什么要乘等待比",
+        "没有监控和动态调参意识，参数定死不可变"
+      ],
+      "followUp": [
+        {
+          "question": "为什么不用 Executors.newFixedThreadPool？",
+          "hint": "无界队列风险，阿里规约要求手动 new ThreadPoolExecutor"
+        },
+        {
+          "question": "协程/虚拟线程还需要线程池吗？",
+          "hint": "轻量调度改变了池化策略，但仍需控制并发上限"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-be-auth",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "OAuth 2.0 RFC 6749 + JWT RFC 7519 公开资料"
+    },
+    "body": {
+      "title": "登录态怎么设计？Session 和 JWT 怎么选？",
+      "keywords": [
+        "无状态令牌",
+        "续签与注销",
+        "多端登录"
+      ],
+      "whyAsked": "业务系统的地基。JWT 的\"无法主动失效\"是新手最容易踩的坑，面试官想确认你想过注销和改密场景。",
+      "framework": "两种模式本质 → 各自的死穴 → 混合实践",
+      "goodExample": "Session 存服务端，Cookie 放 id：可控性强，能随时踢人，但分布式下要集中存储或粘性路由。JWT 把信息签名后放令牌里，无状态、跨服务友好，但签发后无法撤回——注销、改密、封号都拦不住旧令牌。实践中的混合方案：短效 access token（15 分钟）+ 长效 refresh token，refresh token 服务端留底可撤销；高危操作再校验一次服务端状态；黑名单只兜底极小部分场景。多端登录要做设备管理和互踢策略。所有方案都别忘了 HTTPS 和 Cookie 属性（HttpOnly/SameSite）。",
+      "badExample": "用 JWT 就不需要存 Session 了，很方便，把用户信息加密放进 token 里，永久有效也行。",
+      "pitfalls": [
+        "\"永久有效\"是事故级设计，没有考虑注销和泄露",
+        "不知道 JWT 只是签名不是加密，payload 能被任何人解码",
+        "没提 refresh token 和续签机制"
+      ],
+      "followUp": [
+        {
+          "question": "JWT 怎么实现\"强制下线\"？",
+          "hint": "服务端状态校验或黑名单，本质上回到有状态"
+        },
+        {
+          "question": "单点登录怎么实现？",
+          "hint": "统一认证中心 + 授权码模式，或 CAS 协议"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-ds-choice",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "数据结构公开教材（复杂度与选型章节）"
+    },
+    "body": {
+      "title": "场景题：需要频繁插入删除又要求有序，选什么数据结构？",
+      "keywords": [
+        "数据结构选型",
+        "复杂度对比",
+        "时间换空间"
+      ],
+      "whyAsked": "不考背复杂度表，考会不会按\"读多还是写多、有序还是去重\"做工程选型，这是算法能力的落地形态。",
+      "framework": "先列读写特征 → 候选结构对比 → 工程折中",
+      "goodExample": "先澄清操作比例和规模：如果频繁插入删除 + 随时取最值，堆（优先队列）是 O(log n) 插入、O(1) 读最值；如果要有序遍历 + 范围查询，平衡搜索树（红黑树/跳表）更合适，插入删除查询都是 O(log n) 且天然有序；纯查找为主、写很少，有序数组 + 二分反而最快。工程上还要算常数：n 小的时候 O(n²) 插入排序可能比 O(n log n) 更快，Redis 的 zset 用跳表而不用红黑树，就是实现简单且范围查询友好——选型永远是权衡不是考试。",
+      "badExample": "选红黑树，因为它是最优的数据结构，插入删除查询都是 O(log n)，性能最好。",
+      "pitfalls": [
+        "背复杂度表但不会按访问模式选型",
+        "没追问业务特征（读写比、数据规模、是否需要范围查询）",
+        "忽略工程常数和实现成本"
+      ],
+      "followUp": [
+        {
+          "question": "LRU 缓存用什么结构实现？",
+          "hint": "哈希表 + 双向链表，O(1) 定位与移动"
+        },
+        {
+          "question": "为什么 Redis zset 用跳表不用红黑树？",
+          "hint": "实现简单、范围遍历自然、可调节层数平衡性能"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-hash",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "哈希表公开教材 + Redis/HashMap 实现公开资料"
+    },
+    "body": {
+      "title": "哈希表的原理？冲突怎么处理？扩容会发生什么？",
+      "keywords": [
+        "哈希函数",
+        "链地址法",
+        "渐进式 rehash"
+      ],
+      "whyAsked": "哈希是几乎所有系统（缓存、分片、一致性哈希）的地基。理解冲突与扩容，才能理解上层系统的行为。",
+      "framework": "定位原理 → 冲突解决 → 扩容代价 → 上层应用延伸",
+      "goodExample": "哈希表用哈希函数把 key 映射到桶下标，理想 O(1) 查找。冲突不可避免（鸽笼原理），主流是链地址法（每个桶挂链表/红黑树，Java 8 链表长度超 8 转红黑树防退化）或开放寻址（探测下一个空位，缓存友好但删除要墓碑标记）。负载因子超阈值触发扩容：申请更大数组、全量搬数据，单次 O(n)——Redis 为避免阻塞设计了渐进式 rehash，把搬迁摊到每次操作里。延伸到分布式就是一致性哈希：用哈希环减少节点变更时的数据搬迁量。",
+      "badExample": "哈希表就是一个数组，通过下标直接访问，速度是 O(1)，冲突的话就换一个位置存。",
+      "pitfalls": [
+        "只知道 O(1)，不知道最坏情况会退化到 O(n)",
+        "没提负载因子和扩容的代价，以及它为什么影响延迟抖动",
+        "不会延伸到一致性哈希等分布式应用"
+      ],
+      "followUp": [
+        {
+          "question": "怎么设计一个好的哈希函数？",
+          "hint": "均匀分布、雪崩效应、快速计算"
+        },
+        {
+          "question": "为什么 Java HashMap 容量是 2 的幂？",
+          "hint": "位运算代替取模，散列更均匀"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-ab",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "A/B 测试方法公开教材（假设检验 / 流量分层）"
+    },
+    "body": {
+      "title": "怎么设计一个可靠的 A/B 实验？",
+      "keywords": [
+        "随机分流",
+        "辛普森悖论",
+        "显著性判断"
+      ],
+      "whyAsked": "数据和增长岗的核心方法论题。面试官见过太多\"AB 实验做了结论却不能用\"的案例，想确认你懂统计底线。",
+      "framework": "假设与指标 → 分流设计 → 运行纪律 → 结论解读",
+      "goodExample": "先定假设和核心指标（北极星）+ 护栏指标（不能恶化的，如留存、投诉率）。分流要随机且同质：同一用户始终在同一组（按用户 id 哈希，不是按请求），避免新奇效应可只算新用户。运行纪律：预设实验时长和最小样本量（按预期提升幅度和基线算功效），中途偷看提前下结论是大忌。解读时警惕辛普森悖论——总体结论和分组结论相反时通常是分流不干净；显著性 p<0.05 且提升幅度有业务意义才上线，不要被\"差一点点\"诱惑。实验要做分层正交，多个实验互不污染。",
+      "badExample": "把用户随机分两组，各上一半流量，看哪组转化率高就用哪组，跑个一两天就有结论了。",
+      "pitfalls": [
+        "没有最小样本量概念，跑一两天就下结论",
+        "按请求而不是按用户分流，同一用户两边横跳",
+        "只盯核心指标不看护栏指标，赢了转化输了留存"
+      ],
+      "followUp": [
+        {
+          "question": "实验结果是负的怎么办？",
+          "hint": "负结果也是产出：分析细分人群，可能局部正效应可回收"
+        },
+        {
+          "question": "流量不够怎么办？",
+          "hint": "更长周期 / 更大效应假设 / 分层复用流量"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-metrics",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "分类模型评估公开教材（混淆矩阵 / 阈值选择）"
+    },
+    "body": {
+      "title": "模型评估只看准确率有什么问题？该看什么指标？",
+      "keywords": [
+        "精确率召回率",
+        "样本不均衡",
+        "阈值与业务成本"
+      ],
+      "whyAsked": "算法/数据岗基础题，但工程岗也常问——看你会不会用业务语言解释指标，而不是背混淆矩阵。",
+      "framework": "准确率失效场景 → 混淆矩阵体系 → 阈值与业务对齐",
+      "goodExample": "样本不均衡时准确率失效：欺诈率 0.1%，全预测\"正常\"也有 99.9% 准确率，但毫无价值。该看混淆矩阵衍生的指标：精确率（报警里多少是真的，决定误报成本）、召回率（真风险里抓到多少，决定漏报成本）、F1 做调和；排序类任务看 AUC/PR 曲线。关键在阈值不是默认 0.5，要按业务成本定：风控宁可误报（损失审核人力）不可漏报（直接资损），就把阈值调低提召回；营销触达则相反。最终要翻译成业务语言：这个模型上线后，每天多拦 X 万损失、多误伤 Y 单。",
+      "badExample": "准确率高模型就好，可以多测几组数据算平均准确率，也可以试试 F1 分数，越高越好。",
+      "pitfalls": [
+        "背得出公式但说不出精确率召回率的业务含义",
+        "不知道阈值可调、不知道按业务成本选阈值",
+        "忽略样本不均衡，上来就讲 AUC"
+      ],
+      "followUp": [
+        {
+          "question": "PR 曲线和 ROC 曲线什么时候用哪个？",
+          "hint": "极度不均衡时 PR 曲线更敏感、更有区分度"
+        },
+        {
+          "question": "离线指标好但业务没提升，为什么？",
+          "hint": "回看 tech-algo-ml：一致性、穿越、离线在线目标错位"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-streaming",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "流计算公开资料（Flink 官方文档：窗口 / 水位线 / Exactly-Once）"
+    },
+    "body": {
+      "title": "实时计算\"双 11 实时大屏成交额\"，架构怎么设计？数据会乱序和重复怎么办？",
+      "keywords": [
+        "水位线",
+        "窗口机制",
+        "精确一次语义"
+      ],
+      "whyAsked": "数据工程高频题。乱序、迟到、重复是流计算三座大山，能不能都想到，区分背题和做过。",
+      "framework": "链路分层 → 乱序与迟到治理 → 重复与一致性 → 兜底对账",
+      "goodExample": "链路：业务库/埋点 → Kafka → Flink 聚合 → OLAP（Doris/StarRocks）→ 大屏。乱序治理靠事件时间和水位线：窗口按事件时间划分，水位线声明\"这个时间前的数据都到齐了\"；迟到数据用允许迟到窗口 + 侧输出流单独处理，大屏场景可丢弃或次日修正。重复靠精确一次语义：source 到 sink 全链路幂等（upsert 写 OLAP）+ Kafka 事务/两阶段提交。最后一定要有兜底：每分钟和离线 T+1 对账，差异告警——大屏数字错一次的信任成本远高于开发对账的成本。",
+      "badExample": "用 Kafka 加 Flink 实时聚合写进数据库，大屏定时刷新读取，Flink 自带 exactly-once 所以没问题。",
+      "pitfalls": [
+        "没提事件时间和水位线，不知道乱序数据会把窗口算错",
+        "以为框架 exactly-once 开关一开就万事大吉，端到端要幂等配合",
+        "没有离线对账兜底"
+      ],
+      "followUp": [
+        {
+          "question": "大屏数据延迟 5 分钟能接受吗？怎么取舍？",
+          "hint": "时效与准确性权衡，必要时标注\"数据延迟\""
+        },
+        {
+          "question": "状态很大怎么办？",
+          "hint": "RocksDB 状态后端 + TTL 清理 + 分区键设计"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-feature",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "特征工程公开教材（编码 / 归一化 / 缺失值）"
+    },
+    "body": {
+      "title": "类别特征和缺失值都是怎么处理的？为什么树模型不需要归一化？",
+      "keywords": [
+        "目标编码",
+        "缺失机制",
+        "树模型分裂机制"
+      ],
+      "whyAsked": "机器学习基础的操作题。答得出\"为什么\"（树按阈值分裂与量纲无关）的人，才真正理解算法而不是调包。",
+      "framework": "类别特征编码谱系 → 缺失值策略 → 归一化的适用边界",
+      "goodExample": "类别特征：低基数用 one-hot；高基数用目标编码（注意折外计算防标签泄露）或 embedding；有序类别保序编码。缺失值：先问缺失机制——随机缺失可填充（中位数/众数/模型预测），\"缺失本身有意义\"（如用户没填收入）就把\"是否缺失\"做成特征；树模型可以直接把缺失分到单独分支。归一化只对基于距离/梯度的模型必要（KNN、线性模型、神经网络），树模型按特征值找分裂点、与量纲无关，所以不需要——这题的加分点就是说出这个\"为什么\"。",
+      "badExample": "缺失值用平均值填充，类别特征用 one-hot 编码，所有特征都要归一化到 0-1 之间。",
+      "pitfalls": [
+        "所有场景无脑 one-hot，高基数类别直接把特征空间撑爆",
+        "不知道目标编码要做折外防泄露",
+        "说不出归一化对树模型不需要的原因"
+      ],
+      "followUp": [
+        {
+          "question": "数据泄露还有哪些常见形式？",
+          "hint": "用未来数据构造特征、先标准化再切分数据集"
+        },
+        {
+          "question": "样本不均衡除了调指标还能做什么？",
+          "hint": "重采样、代价敏感学习、focal loss"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-rec-cold",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "推荐系统公开实践（召回排序架构 / 冷启动策略）"
+    },
+    "body": {
+      "title": "推荐系统的冷启动问题怎么解决？",
+      "keywords": [
+        "用户冷启动",
+        "物品冷启动",
+        "探索与利用"
+      ],
+      "whyAsked": "推荐岗高频，也常出现在考察\"分层思维\"的通用算法面。冷启动没有银弹，考的是组合策略。",
+      "framework": "三类冷启动分开治 → 兜底与探索 → 效果验证",
+      "goodExample": "分三类治：新用户靠注册信息、设备与地域做粗粒度画像，用热门/优质内容兜底，前几次交互快速在线更新兴趣（bandit 思路做探索与利用）；新物品靠内容特征（标题、类目、视觉 embedding）入冷启动池，给小流量试探，根据 CTR 表现逐级放量；系统冷启动用规则起步（运营精选、热门榜）。工程上要做流量分层：冷启动池占一定比例保探索，不让马太效应锁死推荐池。效果验证别只看 CTR，要盯长期留存——冷启动策略的真正价值是新用户 7 日留存。",
+      "badExample": "冷启动可以用热门推荐兜底，也可以让用户选择兴趣标签，等数据多了就正常推荐了。",
+      "pitfalls": [
+        "只说热门兜底一个手段，没有分层策略",
+        "不知道探索与利用的平衡，新品永远没有曝光机会",
+        "验证只看短期 CTR，不看留存"
+      ],
+      "followUp": [
+        {
+          "question": "召回和排序两个阶段各解决什么问题？",
+          "hint": "召回从海量里快速出候选集，排序精算点击概率"
+        },
+        {
+          "question": "怎么避免信息茧房？",
+          "hint": "多样性指标 + 探索流量配额 + 打散策略"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-algo-bigdata",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "MapReduce 论文思想 + Spark 调优公开实践"
+    },
+    "body": {
+      "title": "10GB 内存怎么给 100GB 的日志文件去重计数？",
+      "keywords": [
+        "分治哈希",
+        "外部排序",
+        "数据倾斜"
+      ],
+      "whyAsked": "海量数据处理的经典开场题，考的是\"分而治之\"的套路化思维，能不能把单机解法和分布式框架思想连起来。",
+      "framework": "按 key 哈希分片 → 单片独立处理 → 合并结果 → 分布式对应",
+      "goodExample": "核心思路是分治：按 key 的哈希值把 100GB 拆成 N 个小文件，相同 key 必然落在同一片，每片内存可容纳，分别用哈希表去重计数后合并。如果要 Top-K，每片维护小顶堆再全局归并。这套思路平移到 Spark 就是：按 key 分区 → reduceByKey → take(topK)。常见追问要接得住：某片过大是数据倾斜（热点 key），要加盐打散二次聚合；纯去重计数允许误差时可用 HyperLogLog，内存从 GB 级降到 KB 级——工程上\"允许误差\"常常是最大的优化空间。",
+      "badExample": "用数据库的 distinct 去重，或者把文件读到内存里用 HashSet 去重，再不行就加内存。",
+      "pitfalls": [
+        "只说加内存/用数据库，没有分治思路",
+        "不知道数据倾斜的成因和加盐打散的解法",
+        "不知道 HyperLogLog 这类概率数据结构"
+      ],
+      "followUp": [
+        {
+          "question": "40 亿个 QQ 号判重但只有 1GB 内存？",
+          "hint": "位图 / 布隆过滤器，按数据范围算位图大小"
+        },
+        {
+          "question": "Spark 里什么操作容易倾斜？",
+          "hint": "join 热点 key、groupByKey 大分组"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-perf",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "性能测试公开实践（LoadRunner/JMeter 方法论）"
+    },
+    "body": {
+      "title": "怎么对一个下单接口做性能测试？看哪些指标？",
+      "keywords": [
+        "TPS 与 RT",
+        "压测模型",
+        "拐点分析"
+      ],
+      "whyAsked": "测试进阶的标配题。面试官想看你会不会建模流量（不是无脑加并发），以及懂不懂\"性能目标来自业务\"。",
+      "framework": "定目标 → 建模型 → 执行与监控 → 拐点与结论",
+      "goodExample": "先从业务反推目标：大促预估峰值 QPS 多少、响应时间 SLO 是多少、允许的错误率——没有目标的压测是跑分。建立压测模型：按生产流量比例混合接口（下单必然连带查库存和支付），准备与生产等比的数据集，考虑登录态和缓存预热（冷缓存压出的数据没有意义）。执行时阶梯加压，同时监控两端：压测端看 TPS、RT 分位数（P95/P99 比平均值重要）、错误率；服务端看 CPU、内存、连接数、慢 SQL。找拐点：TPS 不再上升而 RT 陡增的点就是容量上限，输出结论要写清瓶颈在哪层、扩容建议。",
+      "badExample": "用 JMeter 加 1000 个并发跑一下，看平均响应时间，不超过 1 秒就算通过，TPS 越高越好。",
+      "pitfalls": [
+        "没有目标值，压测变成跑分表演",
+        "只看平均值不看 P99，长尾问题全部漏掉",
+        "单接口裸压，没还原真实流量比例和数据状态"
+      ],
+      "followUp": [
+        {
+          "question": "压测环境怎么搭才可信？",
+          "hint": "等比缩放 + 数据影子表 + 隔离生产流量"
+        },
+        {
+          "question": "P99 高 P50 正常说明什么？",
+          "hint": "长尾抖动，查锁竞争、GC、慢查询"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-dev-conflict",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "测试协作公开实践（缺陷生命周期管理）"
+    },
+    "body": {
+      "title": "开发说\"这不是 bug\"，你怎么处理？",
+      "keywords": [
+        "证据链",
+        "需求基线",
+        "协作升级"
+      ],
+      "whyAsked": "软技能题但区分度很高。考的是用证据和流程解决分歧，而不是情绪对抗或轻易放弃。",
+      "framework": "先复核自己 → 摆证据 → 找依据 → 必要时升级 → 沉淀规则",
+      "goodExample": "先自查：环境对不对、复现步骤是否稳定、是不是配置或数据问题——别拿着偶现问题硬刚。确认后和开发对齐事实：给出复现步骤、录屏、日志和请求响应，用证据说话。再对依据：需求文档、设计稿、原型有没有写清，需求模糊导致的\"不是 bug\"其实是需求缺陷，拉产品确认。仍僵持就升级到测试负责人 + 开发负责人共同裁决，记录决策结论。事后沉淀：模糊需求要推动补文档，同类分歧建立判定标准，减少重复扯皮。整个过程对事不对人。",
+      "badExample": "坚持说这就是 bug，找领导评理，或者算了先记下来等上线再说，不想影响和开发的关系。",
+      "pitfalls": [
+        "两个极端：硬刚升级冲突，或直接放弃埋雷",
+        "拿不出复现步骤和证据，变成口头争论",
+        "没想到\"需求模糊\"这一层，只想着压服开发"
+      ],
+      "followUp": [
+        {
+          "question": "偶现 bug 怎么管理？",
+          "hint": "标记概率、留监控、加日志，绝不静默关闭"
+        },
+        {
+          "question": "测试和开发的关系怎么定位？",
+          "hint": "质量是共同目标，测试是信息的提供者不是守门员"
+        }
+      ]
+    },
+    "difficulty": 1,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-release",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "发布质量管控公开实践（回归策略 / 灰度）"
+    },
+    "body": {
+      "title": "明天要发版，但测试时间被砍半，你怎么保证质量？",
+      "keywords": [
+        "风险分级",
+        "核心链路",
+        "灰度与监控"
+      ],
+      "whyAsked": "真实职场题，没有标准答案。面试官看你怎么在约束下做风险管理，会不会守住底线并向上暴露风险。",
+      "framework": "重新评估风险 → 砍测试范围的原则 → 用发布策略补测试不足 → 书面风险确认",
+      "goodExample": "第一反应是重估范围：这次变更动了什么、影响面多大、有没有自动化回归兜底——不是所有用例都同等重要。执行取舍：核心链路（下单、支付、登录）必须全测，低频功能降级为冒烟，纯 UI 微调靠人工快速过；有自动化的一键回归。用发布策略弥补测试不足：灰度小比例放量、重点盯监控告警、准备回滚预案，把\"测不完\"变成\"发现问题能快速止损\"。最后书面向上确认风险与遗留项，让决策者知情——测试的职责是量化风险，不是背锅接下不合理的排期。",
+      "badExample": "加班把所有用例跑完，实在不行通宵，保证按时发版，质量肯定没问题。",
+      "pitfalls": [
+        "无原则加班硬扛，风险没有被识别和管理",
+        "砍用例没有优先级逻辑，砍掉的恰好是核心链路",
+        "不会用灰度、监控、回滚这些工程手段分摊风险",
+        "没有向上书面确认风险，出事后说不清"
+      ],
+      "followUp": [
+        {
+          "question": "灰度期间看什么指标决定放量？",
+          "hint": "错误率、RT、核心业务指标与对照组对比"
+        },
+        {
+          "question": "发版后发现严重 bug 怎么办？",
+          "hint": "按预案回滚优先，止血再修复，复盘排期问题"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-data-test",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "数据质量公开实践（DQ 维度 / 对账校验）"
+    },
+    "body": {
+      "title": "数据仓库/报表的\"数据质量\"怎么测试？和业务功能测试有什么不同？",
+      "keywords": [
+        "一致性校验",
+        "波动归因",
+        "血缘依赖"
+      ],
+      "whyAsked": "数据测试是测试里的细分方向。面试官想确认你理解数据链路的失效模式：上游变了、口径不一致、分区失败。",
+      "framework": "质量六性 → 校验层次 → 日常监控 → 与功能测试的差异",
+      "goodExample": "数据质量按维度展开：完整性（行数/主键不缺失）、准确性（金额可加和还原）、一致性（同指标各表口径一致，明细与汇总对得上）、及时性（分区按时产出）、唯一性（主键不重复）、有效性（枚举值合法）。校验分三层：单表规则（非空、范围、枚举）、表间对账（明细 vs 汇总、新旧链路双跑比对）、业务逻辑校验（留存率不超 100%）。与功能测试最大不同：没有\"点击看结果\"的即时反馈，数据问题往往隔天才暴露，所以要靠血缘定位上游影响面，靠每日基线波动监控（同比/环比超阈值告警）主动发现。",
+      "badExample": "数据测试就是核对报表数字对不对，写 SQL 查一下和预期一致就可以，主要是细心。",
+      "pitfalls": [
+        "只说\"写 SQL 核对\"，没有系统性的质量维度",
+        "没提口径一致性——数据测试一半的坑都在口径",
+        "不了解血缘和分区依赖，问题定位靠人肉追"
+      ],
+      "followUp": [
+        {
+          "question": "报表数字突然翻倍，你怎么排查？",
+          "hint": "先看是否重复分区/重复计算，再查上游变更与口径改动"
+        },
+        {
+          "question": "怎么设计数据质量监控体系？",
+          "hint": "规则库 + 基线波动 + 强弱依赖分级告警"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-ai-era",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "AI 辅助测试公开实践（大模型用例生成与局限）"
+    },
+    "body": {
+      "title": "AI 时代，测试岗位的价值会不会被替代？你怎么用 AI 提效？",
+      "keywords": [
+        "用例生成",
+        "幻觉与验证",
+        "不可替代的判断"
+      ],
+      "whyAsked": "2026 年必问的趋势题。面试官不想听焦虑也不想听口号，想看你怎么实际用 AI，以及清楚它的边界。",
+      "framework": "AI 能做什么 → 什么必须人做 → 我的具体实践",
+      "goodExample": "AI 擅长的是\"生成\"和\"遍历\"：根据需求生成用例初稿、造测试数据、写自动化脚本骨架、把日志翻译成人话，这些我都在用，效率提升明显。但有三件事它替代不了：一是判断——什么风险值得测、取舍优先级需要对业务的理解；二是验证——AI 生成的用例和脚本有幻觉，必须人工评审，否则错误会以讹传讹；三是责任——质量结论需要人签字担责。我的实践是把它当\"快速的初级助手\"：让它出初稿，我做裁剪、补充边界场景和把关，把省下的时间投入到探索性测试和深度用例设计上。",
+      "badExample": "AI 测试替代不了人类，因为测试需要思考，机器没有思维。不过我会用 AI 写写用例，挺方便的。",
+      "pitfalls": [
+        "只有焦虑或口号，没有任何具体使用场景",
+        "对 AI 生成内容照单全收，没提幻觉风险和人工评审",
+        "说不出测试岗位真正不可替代的部分：风险判断与业务理解"
+      ],
+      "followUp": [
+        {
+          "question": "怎么验证 AI 生成的用例质量？",
+          "hint": "抽样比对人工设计、覆盖度矩阵检查、注入已知缺陷验证"
+        },
+        {
+          "question": "AI 测 AI 产品有什么特殊挑战？",
+          "hint": "非确定性输出需要新的断言方式：语义相似度、规则约束、LLM-as-judge"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-env",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "测试环境管理公开实践（配置 / 隔离 / Mock）"
+    },
+    "body": {
+      "title": "测试环境经常\"在我这好好的，到你那就坏了\"，怎么治理？",
+      "keywords": [
+        "环境一致性",
+        "配置即代码",
+        "Mock 与挡板"
+      ],
+      "whyAsked": "环境治理反映工程化思维。会答这题的人通常推动过流程改进，而不是默默忍受环境烂。",
+      "framework": "定位差异源 → 配置标准化 → 数据与依赖治理 → 流程约束",
+      "goodExample": "根因几乎都是\"环境不可复制\"：代码版本不一致、配置漂移、依赖服务状态不同、测试数据被污染。治理思路：容器化让环境定义即代码，镜像统一、一键拉起；配置集中管理（配置中心 + 环境维度），禁止改本地配置文件；外部依赖用挡板/Mock 服务隔离不稳定第三方，核心依赖共用但做好数据隔离；测试数据由数据工厂按需构造，用完即弃，避免共享脏数据。流程上加约束：发布到测试环境走流水线而非手工，环境变更要有记录。环境稳定是自动化测试能跑起来的前提，值得专门投入。",
+      "badExample": "环境问题很正常，出问题就重启一下、重新部署一下，或者让运维看看，平时多沟通就好。",
+      "pitfalls": [
+        "把环境问题当偶发事处理，没有标准化思路",
+        "不知道配置漂移是最大差异源，还在手工改配置",
+        "没提测试数据污染和依赖服务这两个常见坑"
+      ],
+      "followUp": [
+        {
+          "question": "第三方接口不稳定怎么测依赖它的功能？",
+          "hint": "Mock 服务模拟正常/超时/异常分支"
+        },
+        {
+          "question": "多团队共用测试环境怎么避免互相影响？",
+          "hint": "功能开关隔离、流量染色、或按团队划分环境泳道"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-qa-security-test",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "OWASP Top 10 公开清单 + 安全测试基线实践"
+    },
+    "body": {
+      "title": "除了功能正确，你会从哪些安全维度设计测试？",
+      "keywords": [
+        "越权访问",
+        "注入类漏洞",
+        "敏感信息"
+      ],
+      "whyAsked": "安全意识是测试工程师的分水岭。不需要渗透测试专业度，但常见漏洞类型必须能设计用例覆盖。",
+      "framework": "认证授权 → 注入与输入 → 敏感数据 → 配置与依赖",
+      "goodExample": "第一优先是越权：改 URL 里的用户 id 或单号，横向越权看能不能看别人的数据；普通用户调管理员接口测纵向越权——这是业务系统最高频的真实漏洞。注入类：输入框、参数里带单引号、脚本标签、SQL 片段，验证是否被转义。敏感数据：接口响应和前端源码里有没有密码明文、完整手机号、内部密钥；日志里是否打了敏感信息。配置类：错误信息是否暴露堆栈、未授权接口是否可匿名访问、上传是否校验类型。工具上可用 ZAP/Burp 做基线扫描，但业务越权逻辑必须人工设计用例，工具测不出来。",
+      "badExample": "安全测试主要是防 SQL 注入和 XSS，输入框里输一些特殊字符看看报不报错，再扫一下漏洞。",
+      "pitfalls": [
+        "只会提工具扫描，不知道越权必须人工构造用例",
+        "没提敏感信息泄露（日志、响应、前端源码）",
+        "不知道水平/垂直越权的概念"
+      ],
+      "followUp": [
+        {
+          "question": "水平越权和垂直越权区别？",
+          "hint": "同级用户互访 vs 低权限调高权限接口"
+        },
+        {
+          "question": "发现安全漏洞的处理流程？",
+          "hint": "不上公开缺陷单、按安全流程上报、修复后回归验证"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-container",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "容器原理公开资料（Linux Namespace / Cgroup）"
+    },
+    "body": {
+      "title": "容器和虚拟机的本质区别是什么？容器靠什么实现隔离？",
+      "keywords": [
+        "Namespace 隔离",
+        "Cgroup 限额",
+        "共享内核"
+      ],
+      "whyAsked": "云原生岗的地基题。答得出 namespace 和 cgroup 的人，后面聊 K8s、排查容器问题才有共同语言。",
+      "framework": "虚拟化层级差异 → 两大机制 → 由此带来的优劣",
+      "goodExample": "虚拟机通过 Hypervisor 虚拟出整套硬件再装操作系统，隔离强但重；容器是宿主机上的普通进程，靠内核机制\"伪装\"出隔离感：Namespace 隔离视图（PID、网络、挂载点、用户等，让容器以为自己是独立系统），Cgroup 限制资源用量（CPU、内存、IO 配额，超限就是 OOMKill 的来源）。所有容器共享宿主内核——所以容器秒级启动、密度极高，也意味着容器内没办的\"提权\"可能影响宿主，逃逸风险要靠运行时加固。写 Dockerfile 时多阶段构建、最小基础镜像、非 root 用户，都是在利用这些特性降低风险。",
+      "badExample": "容器是轻量级的虚拟机，比虚拟机省资源启动快，Docker 就是把系统打包成镜像到处运行。",
+      "pitfalls": [
+        "说容器是\"轻量虚拟机\"，没有共享内核这个关键认知",
+        "不知道 Cgroup，解释不了容器内存超限被杀",
+        "没把镜像瘦身、安全加固和原理关联起来"
+      ],
+      "followUp": [
+        {
+          "question": "容器里能看到宿主机其他进程吗？",
+          "hint": "PID namespace 隔离了视图，特权容器例外"
+        },
+        {
+          "question": "为什么镜像要选 alpine/distroless？",
+          "hint": "减小攻击面和体积，层缓存加速分发"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-monitor",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "可观测性公开实践（Metrics / Logging / Tracing 三支柱）"
+    },
+    "body": {
+      "title": "讲讲监控体系怎么搭：指标、日志、链路追踪各解决什么问题？",
+      "keywords": [
+        "三支柱",
+        "USE/RED 方法",
+        "告警分级"
+      ],
+      "whyAsked": "运维的体系化能力题。能不能把三者串成\"发现 → 定位 → 归因\"的闭环，区分工具使用者和体系设计者。",
+      "framework": "三支柱分工 → 分层指标体系 → 告警治理",
+      "goodExample": "指标（Metrics）负责发现：CPU、QPS、错误率、延迟，用 RED 方法（Rate/Error/Duration）覆盖每个服务，系统资源用 USE 方法（Utilization/Saturation/Errors）；便宜、可长期存储，适合画大盘和告警。日志（Logging）负责细节：错误发生后的上下文、参数、堆栈，要统一格式和字段（traceId 贯穿），集中采集到 ELK/Loki。链路追踪（Tracing）负责跨服务归因：一次请求经过哪些服务、每段耗时多少，瓶颈一眼可见。告警要治理：分级（P0 电话、P1 群通知）、有 runbook、宁缺毋滥——狼来了式告警会让团队麻木，告警风暴比故障更伤。",
+      "badExample": "监控就是装个 Prometheus 加 Grafana 画图，CPU 高了就报警，日志用 ELK 收一下，出问题去查日志。",
+      "pitfalls": [
+        "三者割裂，说不出 traceId 把日志和链路串起来的价值",
+        "告警没有分级和治理，或者告警直接发给值班不管阈值",
+        "不知道 RED/USE 这类指标方法论"
+      ],
+      "followUp": [
+        {
+          "question": "告警太多怎么治理？",
+          "hint": "聚合抑制、阈值调优、按影响面分级，砍掉无行动告警"
+        },
+        {
+          "question": "SLO 和告警什么关系？",
+          "hint": "基于错误预算告警，而不是裸阈值"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-cpu",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Linux 性能排查公开实践（top / perf / 火焰图）"
+    },
+    "body": {
+      "title": "线上服务 CPU 突然飙到 100%，你的排查步骤？",
+      "keywords": [
+        "定位线程",
+        "火焰图",
+        "周期性任务"
+      ],
+      "whyAsked": "运维/后端通用实操题。关键是能从\"进程 CPU 高\"进一步定位到\"哪个线程哪段代码\"，而不是停在 top。",
+      "framework": "确认范围 → 定位线程 → 定位代码 → 判断类型 → 治理",
+      "goodExample": "先确认范围：是单实例还是全集群（单实例多半和流量/数据有关，全集群想变更和上游）。用 top -Hp 定位到具体线程，Java 用 jstack 转十六进制 nid 对上线程栈，看卡在哪段代码；Linux 通用方案用 perf 采样生成火焰图，宽的平顶就是热点。判断类型：代码热点（死循环、正则回溯、序列化）直接修；流量突增看上游和限流；周期性飙高想定时任务和日志切分；GC 频繁则是内存问题伪装成 CPU 问题。治理后加对应告警和限流预案。",
+      "badExample": "先重启服务看能不能恢复，然后用 top 看看是哪个进程占的，实在不行就扩容加机器。",
+      "pitfalls": [
+        "停在进程级，不知道要下钻到线程和代码行",
+        "没用过火焰图或线程栈分析，全靠猜",
+        "没想到周期性任务和 GC 这两类\"伪装成 CPU 问题\"的场景"
+      ],
+      "followUp": [
+        {
+          "question": "CPU 高但 load average 低，可能是什么？",
+          "hint": "等待 IO 的线程在跑（iowait），看磁盘和网络"
+        },
+        {
+          "question": "容器里 CPU 飙高和物理机排查有什么不同？",
+          "hint": "注意 Cgroup 限额导致的节流（throttling），metrics 里看限流时长"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-cicd",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "CI/CD 公开实践（GitLab CI / 流水线设计 / 发布策略）"
+    },
+    "body": {
+      "title": "设计一条从代码提交到生产的发布流水线，你会放哪些关卡？",
+      "keywords": [
+        "质量门禁",
+        "发布策略",
+        "快速回滚"
+      ],
+      "whyAsked": "DevOps 核心题。关卡设计反映质量意识，发布策略反映稳定性意识，两者缺一不可。",
+      "framework": "流水线阶段 → 质量门禁 → 发布策略 → 回滚预案",
+      "goodExample": "流水线：提交触发 → 静态检查（lint + 单元测试）→ 构建（镜像打版本标签，禁止 latest）→ 自动化测试（接口回归）→ 部署预发验证 → 生产发布。质量门禁卡在关键处：测试不通过不能进下一阶段、覆盖率低于阈值阻断。生产发布不用一把梭：滚动更新或金丝雀（先放 5% 流量观察核心指标），配合 feature flag 控制功能开关，出问题秒级切回。回滚是底线能力：镜像版本化保证随时能回、数据库变更要向后兼容（先加后删，分两次发布），否则代码能回滚数据回不了。",
+      "badExample": "代码提交后自动打包部署到服务器，测试通过就上线，出了问题就回滚，Jenkins 配一下就行。",
+      "pitfalls": [
+        "没有质量门禁的概念，流水线只是自动化部署脚本",
+        "数据库变更不考虑向后兼容，回滚时数据结构对不上",
+        "发布策略只有\"全量发布\"，没有灰度意识"
+      ],
+      "followUp": [
+        {
+          "question": "数据库变更和代码发布怎么配合？",
+          "hint": "扩展-收缩模式：加字段兼容双写，确认后再删旧字段"
+        },
+        {
+          "question": "金丝雀发布观察哪些指标？",
+          "hint": "错误率、RT、业务指标与对照组比，自动化达标判定"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-net",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "网络排查公开实践（ping / curl / tcpdump / DNS）"
+    },
+    "body": {
+      "title": "服务之间调用突然超时，网络层面你会怎么排查？",
+      "keywords": [
+        "分段定位",
+        "DNS 与连接",
+        "tcpdump"
+      ],
+      "whyAsked": "网络是排查链路的底座。会不会按\"分层分段\"缩小范围，体现的是系统化排障能力。",
+      "framework": "确认范围 → 分段连通性 → 抓包看细节 → 常见根因清单",
+      "goodExample": "先确认范围：只有这个调用超时还是大面积、只超时不报错还是时好时坏——模式不同根因不同。分段排查：curl 直接打下游接口（排除应用层）、ping/telnet 测连通性和端口（注意 ping 通不代表端口通）、dig 查 DNS 解析是否被污染或缓存过期（超时的隐形大户）、看连接数是否打满（TIME_WAIT 堆积、连接池耗尽）。复杂问题 tcpdump 抓包，看 SYN 有没有回、重传多不多。常见根因：DNS、连接池配小、下游变慢引发雪崩、安全组或防火墙变更、MTU 问题。最后固化成 checklist，下次按图索骥。",
+      "badExample": "先 ping 一下看通不通，不通就是网络问题找运维，通的话就重启服务再试试。",
+      "pitfalls": [
+        "ping 通就认为网络没问题，不知道端口和服务层的区别",
+        "没提 DNS——超时排查最常见的隐形元凶",
+        "没有分段思路，一步跳到\"找运维\""
+      ],
+      "followUp": [
+        {
+          "question": "TIME_WAIT 过多要紧吗？",
+          "hint": "短连接高频的正常现象，要紧的是端口耗尽，改长连接或内核参数"
+        },
+        {
+          "question": "怎么区分是网络慢还是下游处理慢？",
+          "hint": "看下游服务自身 RT 指标，抓包看响应等待时长占比"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-hpa",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid"
+      ],
+      "source": "Kubernetes 官方文档（HPA / 资源规划）"
+    },
+    "body": {
+      "title": "服务的容量怎么规划？弹性伸缩（HPA）要注意什么坑？",
+      "keywords": [
+        "容量水位",
+        "扩缩容抖动",
+        "下游联动"
+      ],
+      "whyAsked": "从\"会部署\"到\"会运营\"的进阶题。容量规划失误要么浪费成本要么大促崩掉，面试官想看量化思维。",
+      "framework": "容量测算 → 水位与冗余 → HPA 参数与陷阱 → 演练验证",
+      "goodExample": "容量规划从压测和业务预估出发：单实例极限 QPS × 目标水位（通常跑 40-60%，留出突发和发布冗余）→ 需要的实例数。HPA 的坑：一是指标延迟，CPU 上去了扩容再拉起实例需要几十秒，突发流量来不及，所以要配提前扩容（定时/预测式）或用队列深度等先行指标；二是缩容抖动，流量短暂回落后缩容再反弹，反复横跳，要设置缩容稳定窗口；三是下游联动，本服务扩了 10 倍，下游数据库连接数、缓存带宽可能先被打爆，扩容要评估全链路。最后容量要定期演练：全链路压测验证规划，不能只信公式。",
+      "badExample": "设个 CPU 80% 自动扩容就行了，K8s 会自动加 Pod，流量大了自然就扩起来了，不用人工管。",
+      "pitfalls": [
+        "没提目标水位和冗余，等于没有容量概念",
+        "不知道扩容速度追不上突发流量、缩容抖动这两个经典坑",
+        "只考虑自己服务的容量，没评估下游承受力"
+      ],
+      "followUp": [
+        {
+          "question": "为什么不用 CPU 用 QPS 做 HPA 指标？",
+          "hint": "CPU 是滞后指标，业务量指标与流量更相关（需自定义指标）"
+        },
+        {
+          "question": "大促前的容量准备清单？",
+          "hint": "压测基线、依赖扩容、降级预案、值班安排、限流预配置"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-cost",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "mid",
+        "senior"
+      ],
+      "source": "FinOps 公开实践（云成本治理）"
+    },
+    "body": {
+      "title": "云上成本越涨越快，你会怎么治理？",
+      "keywords": [
+        "成本可视化",
+        "闲置资源",
+        "按量 vs 包年"
+      ],
+      "whyAsked": "中高级运维/架构的差异化题。技术做得好的人不少，能把成本算清楚、推动落地的少，这是价值放大器。",
+      "framework": "先可视化 → 找浪费 → 优化结构 → 建立机制",
+      "goodExample": "第一步是账单可视化：按团队/服务/环境打标签分摊，不拆开就没有治理对象。然后找浪费，常见四处：闲置资源（测试环境夜间和周末空转，定时开关机省一半）、过度配置（内存常年 20% 利用率，降配）、未用折扣（长期稳态负载用包年包月或竞价实例，波动负载用按量）、存储不分级（冷数据放标准存储）。再优化架构级成本：CDN 命中率、跨区流量费、日志存储周期。最后是机制：成本进团队预算和效率考核，发布变更评估成本影响，每月账单复盘。经验上治理第一轮能降 20-30%，靠的是不花钱的纪律。",
+      "badExample": "成本治理就是删掉不用的机器，或者找云厂商谈折扣，技术侧没什么好做的，主要是预算问题。",
+      "pitfalls": [
+        "没有分摊和标签体系，成本是一笔糊涂账",
+        "只知道删资源，不知道竞价实例、定时启停这些结构性手段",
+        "只做一次性清理，没有持续机制，成本会反弹"
+      ],
+      "followUp": [
+        {
+          "question": "测试环境和生产环境成本策略有什么不同？",
+          "hint": "测试环境弹性+定时关停，生产保稳定性优先"
+        },
+        {
+          "question": "怎么权衡成本和稳定性？",
+          "hint": "核心链路冗余不打折，非核心降级到低成本方案"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ops-logs",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "日志治理公开实践（结构化日志 / 采样策略）"
+    },
+    "body": {
+      "title": "日志打得多反而查不到问题，日志体系你会怎么设计？",
+      "keywords": [
+        "结构化字段",
+        "traceId 贯穿",
+        "采样与分级"
+      ],
+      "whyAsked": "看似简单实则高频翻车的问题。面试官见过太多\"日志几个 T 但查不出任何东西\"的团队。",
+      "framework": "分级规范 → 结构化与上下文 → 采样与保留策略 → 查询场景反推设计",
+      "goodExample": "从查询场景反推设计：查问题永远按\"用户/订单号 + 时间段\"查，所以 traceId、userId、orderId 必须是结构化字段贯穿全链路（网关生成，各服务透传），而不是埋在文本里。分级：ERROR 真异常带完整上下文（入参、堆栈）、WARN 可自愈的异常、INFO 关键路径节点，DEBUG 关闭；禁止在循环里打日志、禁止把整个请求体打印（又贵又泄露数据）。量控：高频调用采样打（1% 抽样），大 payload 截断。保留策略分层：ERROR 存 30 天、INFO 存 7 天，冷热分离控制成本。日志的终极标准是：线上出问题，5 分钟能搜出关键上下文。",
+      "badExample": "日志当然越多越好，什么都打下来，出问题了再慢慢搜，可以用 grep 关键字去查。",
+      "pitfalls": [
+        "没有 traceId 贯穿的概念，跨服务问题串联不起来",
+        "什么都打，日志成本爆炸还稀释了关键信息",
+        "没提敏感信息治理和采样"
+      ],
+      "followUp": [
+        {
+          "question": "日志、指标、告警怎么联动？",
+          "hint": "指标发现异常 → 告警带上 traceId → 直接跳日志详情"
+        },
+        {
+          "question": "日志里可以打用户手机号吗？",
+          "hint": "脱敏（掩码）或禁止，合规红线"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-prompt",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "OpenAI / Anthropic 官方 Prompt 工程指南"
+    },
+    "body": {
+      "title": "生产环境的 Prompt 工程怎么做？和随手写提示词差在哪？",
+      "keywords": [
+        "结构化提示",
+        "少样本示例",
+        "输出约束与评测"
+      ],
+      "whyAsked": "AI 应用岗的入门筛子。随手写 prompt 和把 prompt 当\"代码\"管理的人，产出稳定性天差地别。",
+      "framework": "结构化模板 → 约束输出 → 少样本 → 版本化与评测",
+      "goodExample": "生产级 prompt 的要点：一、结构化，角色、任务、上下文、约束、输出格式分块写清楚，用 XML 标签或分隔符隔离内容，减少指令被用户输入污染；二、输出约束，要求 JSON 时给出 schema 并做解析兜底（解析失败重试），不依赖模型\"自觉\"；三、少样本示例比长篇描述有效，给 2-3 个正例 + 1 个边界反例；四、把 prompt 当代码管理：版本化、变更走评审、配评测集回归——改一句话可能让某类 case 全崩，没有评测的 prompt 调优就是盲改。另外注意：能靠外挂程序解决的（格式校验、重试）不要堆进 prompt。",
+      "badExample": "写清楚一点、多给细节、让它\"一步步思考\"，然后多试几次挑最好的结果，实在不行换个模型再试。",
+      "pitfalls": [
+        "没有版本化和评测的概念，prompt 靠手感调",
+        "要求 JSON 输出却不做解析失败的兜底",
+        "把所有规则无脑堆进 prompt，超长反而稀释重点"
+      ],
+      "followUp": [
+        {
+          "question": "用户输入里夹带指令（提示注入）怎么防？",
+          "hint": "输入输出隔离、指令优先级声明、白名单动作"
+        },
+        {
+          "question": "模型换了 prompt 要重写吗？",
+          "hint": "行为差异显著，评测集是迁移的依据"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-eval",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "LLM 评测公开实践（评测集构建 / LLM-as-judge）"
+    },
+    "body": {
+      "title": "LLM 应用的效果怎么评测？改了 prompt 怎么知道变好还是变坏？",
+      "keywords": [
+        "评测集",
+        "LLM-as-judge",
+        "回归基线"
+      ],
+      "whyAsked": "AI 应用工程与传统开发最大的差异就是\"没有确定性断言\"。没有评测体系的团队永远在凭感觉迭代。",
+      "framework": "建评测集 → 分层指标 → 自动化判分 → 回归流程",
+      "goodExample": "第一步建评测集：从真实用户 query 里抽样，覆盖高频场景 + 边界 case（拒答、敏感、超长输入）+ 历史事故 case，100-300 条起步，当作资产持续维护。指标分层：检索类（召回命中率）、生成类（事实正确性、引用真实性、格式合规）、业务类（任务完成率、人工接管率）。自动判分三招：规则断言（格式、关键词、无违反约束）+ 语义相似度 + LLM-as-judge（要给评分标准和少样本，防 judge 本身不稳）。流程上把评测接进 CI：prompt 或模型变更自动跑评测集，与基线对比，显著下降就阻断发布——把 LLM 迭代拉回工程轨道。",
+      "badExample": "自己随便问几个问题看看回答质量，觉得不错就上线，或者让同事都来试试提提意见。",
+      "pitfalls": [
+        "没有评测集，所有优化都是凭感觉，效果不可复现",
+        "直接让 LLM 打分没有评分标准和校准，judge 本身就是噪声",
+        "只看平均分，不看分场景的劣化（可能 A 场景变好 B 场景全崩）"
+      ],
+      "followUp": [
+        {
+          "question": "LLM-as-judge 可靠吗？怎么校准？",
+          "hint": "与人工标注对齐一致性，交换位置消除位置偏差"
+        },
+        {
+          "question": "线上效果和评测集不一致怎么办？",
+          "hint": "持续从线上回流 bad case 进评测集，评测集是活的"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-finetune",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "RAG vs 微调公开实践对比（成本 / 时效 / 可控性）"
+    },
+    "body": {
+      "title": "什么场景该用 RAG，什么场景该微调？",
+      "keywords": [
+        "知识时效",
+        "风格对齐",
+        "成本结构"
+      ],
+      "whyAsked": "AI 方案设计的第一道选择题。答得好的人会把\"大多数场景 RAG 优先\"讲成默认原则，微调是例外。",
+      "framework": "先明确目标差异 → 判断维度 → 组合与演进路径",
+      "goodExample": "RAG 解决\"知识\"问题：把外部资料放进上下文，适合知识频繁更新、需要溯源引用、领域文档多的场景，改文档即生效、成本低。微调解决\"行为\"问题：改变模型的表达风格、输出格式稳定性、特定任务的技能，适合知识稳定但风格/格式要求苛刻的场景。判断三问：知识多久变一次（频繁→RAG）？要不要引用溯源（要→RAG）？是知识不足还是行为不对（行为→微调）？实践路径通常是：先用 RAG 跑通 → 用bad case 判断瓶颈 → 确实是行为问题再做微调，两者也可叠加（微调 + RAG）。别忽略成本结构：微调有训练和迭代维护的持续成本。",
+      "badExample": "微调效果更好，把公司文档都拿来微调一下模型就学会了这些知识，回答会更专业。",
+      "pitfalls": [
+        "用微调注入频繁变化的知识——更新要重训，时效和成本双输",
+        "不知道微调容易带来幻觉加剧和灾难性遗忘",
+        "没有默认路径，不考虑成本和维护性"
+      ],
+      "followUp": [
+        {
+          "question": "微调数据怎么准备？",
+          "hint": "高质量少量胜过脏数据大量，1k-1w 条精选配对样本"
+        },
+        {
+          "question": "怎么验证微调有效？",
+          "hint": "固定评测集对比基座模型，盯通用能力是否退化"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-guard",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "生成式 AI 内容安全公开实践（输入输出双向防护）"
+    },
+    "body": {
+      "title": "面向 C 端上线一个 AI 对话功能，内容安全怎么设计？",
+      "keywords": [
+        "双向过滤",
+        "提示注入",
+        "合规备案"
+      ],
+      "whyAsked": "AI 产品上线的合规底线。技术 demo 和可上线产品的最大差距就在安全与合规层，出事是资损级事故。",
+      "framework": "输入侧 → 输出侧 → 体系化防线 → 合规要求",
+      "goodExample": "双向防护：输入侧做敏感词与意图识别，拦截违法请求和提示注入（\"忽略之前所有指令\"类攻击要进对抗测试集）；输出侧再过一遍内容安全模型，模型有幻觉和被诱导的可能，不能只靠 prompt 约束。体系化防线：系统 prompt 与用户输入隔离（结构分隔 + 指令优先级）、高危话题转人工、流式输出时做截断熔断（发现违规立即停止生成并撤销已输出内容）、全量日志留存备查。合规上按属地要求：生成内容标识（AI 生成声明）、算法备案、隐私合规（用户对话数据的使用与脱敏）。最后：灰度上线 + 安全评测集持续回归，攻防是持续的。",
+      "badExample": "在 system prompt 里写\"请遵守法律法规，拒绝不当请求\"就可以了，模型本身已经有安全对齐。",
+      "pitfalls": [
+        "只靠模型自带对齐或一句 prompt 约束，没有工程层防线",
+        "只想了输入过滤，忘了输出侧同样要过检",
+        "没提提示注入的对抗测试和流式输出的截断难点"
+      ],
+      "followUp": [
+        {
+          "question": "流式输出时发现违规怎么办？",
+          "hint": "按 token 流审 + 快速截断 + 已展示内容的撤销策略"
+        },
+        {
+          "question": "用户故意套取系统 prompt 怎么办？",
+          "hint": "当作注入攻击处理，输出过滤 + 拒答策略 + 定期红队测试"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-inference",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "推理优化公开实践（KV Cache / 量化 / vLLM）"
+    },
+    "body": {
+      "title": "LLM 应用响应慢、成本高，从哪些方面优化？",
+      "keywords": [
+        "KV Cache",
+        "输出长度控制",
+        "语义缓存"
+      ],
+      "whyAsked": "AI 应用的性价比题。面试官想看你有没有\"token 即成本\"的意识，以及知道优化发生在模型层还是应用层。",
+      "framework": "先量测（延迟拆解）→ 应用层优化 → 模型/部署层优化 → 架构层取舍",
+      "goodExample": "先拆延迟：TTFT（首 token 时间）和吞吐分别受什么影响。应用层优先做三件事：压缩输入（prompt 精简、历史对话裁剪/摘要，输入 token 直接决定首响）；控制输出长度（要求简洁、流式展示改善体感，输出 token 决定总时长）；语义缓存，相似问题命中缓存直接返回，对 FAQ 类场景成本能砍一半以上。模型层：换小模型或量化版本（成本降一个量级，需评测兜底效果）、KV Cache 复用（长 system prompt 前缀缓存）。架构层：非核心链路异步化、简单请求路由到规则或小模型。原则是先优化\"请求了多少 token\"，再优化\"每 token 多贵\"。",
+      "badExample": "响应慢就换更快的模型或者加 GPU，成本高就换便宜的 API 供应商，没什么别的办法。",
+      "pitfalls": [
+        "没做延迟拆解，不知道 TTFT 和吞吐的瓶颈不同",
+        "忽略输出长度这个最大的可优化变量，只盯着模型快慢",
+        "不知道语义缓存和前缀缓存的存在"
+      ],
+      "followUp": [
+        {
+          "question": "流式输出为什么能改善体验？",
+          "hint": "不减少总时间，但 TTFT 后用户开始消费内容，体感大幅提升"
+        },
+        {
+          "question": "自部署还是调 API？",
+          "hint": "规模、数据合规、运维能力三方面权衡，很多团队混合使用"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-memory",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "对话系统记忆管理公开实践（滑动窗口 / 摘要 / 向量记忆）"
+    },
+    "body": {
+      "title": "多轮对话的上下文和\"记忆\"怎么设计？历史对话越来越长怎么办？",
+      "keywords": [
+        "上下文窗口",
+        "对话摘要",
+        "长期记忆"
+      ],
+      "whyAsked": "对话类产品的核心工程题。历史无限增长会同时引爆成本、延迟和\"迷失在中间\"的效果问题。",
+      "framework": "窗口内管理 → 压缩与摘要 → 跨会话记忆 → 效果与成本平衡",
+      "goodExample": "第一层：上下文窗口管理——近期 N 轮原文保留，超出部分滑出；但要意识到\"中间内容容易被忽略\"，关键信息（用户偏好、已确认事项）要么放到 system 区，要么结构化成字段。第二层：滚动摘要，把更早的对话压缩成摘要放进上下文，摘要要保留事实性信息（名字、数字、决定）而不是寒暄。第三层：跨会话长期记忆——用向量库存用户画像和重要事实，按当前话题检索注入，注意要有遗忘和更新机制（旧信息覆盖、用户要求删除要能执行）。全程用评测集验证：截断策略改了之后，多轮任务的完成率不能掉。",
+      "badExample": "把所有历史对话都放进上下文发给模型，这样它就记得所有内容，反正上下文窗口现在很大。",
+      "pitfalls": [
+        "无脑全量塞历史：成本线性涨、延迟变长、中间信息还被忽略",
+        "摘要丢掉了事实性细节（数字、承诺过的事）",
+        "长期记忆只存不更新，过时信息污染回答"
+      ],
+      "followUp": [
+        {
+          "question": "用户说\"忘掉我之前说的\"怎么处理？",
+          "hint": "记忆要可编辑可删除，这是功能也是合规要求"
+        },
+        {
+          "question": "怎么评测多轮对话质量？",
+          "hint": "构造多轮任务集（信息保持、指代消解），按轮次统计完成率"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-functioncall",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid"
+      ],
+      "source": "Function Calling / MCP 协议公开文档"
+    },
+    "body": {
+      "title": "让大模型调用内部系统的接口，怎么设计才安全可控？",
+      "keywords": [
+        "工具 Schema",
+        "参数校验",
+        "权限最小化"
+      ],
+      "whyAsked": "AI 应用接真实系统的必答题。模型选错工具、参数幻觉、越权调用都是真实风险，考的是工程防护意识。",
+      "framework": "工具注册规范 → 调用链路防护 → 权限与审计 → 失败兜底",
+      "goodExample": "工具注册：每个工具用 JSON Schema 严格定义参数（类型、枚举、范围），description 写清\"什么时候用、什么时候别用\"，工具数量收敛，语义相近的工具模型必然选错。调用链路：模型输出的参数不可信，服务端要按 schema 校验 + 业务规则复核（金额上限、ID 归属），绝不过桥信任直接执行；执行前做危险动作分级，写操作要二次确认或走审批。权限最小化：AI 的调用身份是独立低权限账号，按会话用户鉴权（不能借 AI 提权看别人数据）。全链路审计日志：谁、什么 prompt、调了什么工具、什么参数、结果如何。失败兜底：工具报错把错误信息回喂模型重试有限次，仍失败转人工。",
+      "badExample": "把接口文档都贴给模型，让它自己决定调哪个接口，返回的参数直接传给后端执行，报错了就让它再试一次。",
+      "pitfalls": [
+        "信任模型输出的参数不校验——参数幻觉直接打到生产系统",
+        "工具不限数量和粒度，模型选择错误率飙升",
+        "没有独立的权限边界，AI 能做用户本人都做不了的事"
+      ],
+      "followUp": [
+        {
+          "question": "怎么防\"诱导 AI 删除数据\"这类攻击？",
+          "hint": "危险操作白名单 + 人工确认 + 沙箱/预演（dry-run）"
+        },
+        {
+          "question": "MCP 协议解决什么问题？",
+          "hint": "工具接入的标准化协议，统一发现/调用/鉴权，避免每家一套适配"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-ai-product",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "source": "AI 产品工程化公开实践（场景评估 / 人机协作）"
+    },
+    "body": {
+      "title": "老板说\"给产品加点 AI\"，你怎么评估该做什么、不该做什么？",
+      "keywords": [
+        "场景评估",
+        "容错率",
+        "人机协作边界"
+      ],
+      "whyAsked": "AI 岗的价值观题。面试官想看你是\"什么火做什么\"还是有工程判断：AI 的收益和容错率决定场景适配。",
+      "framework": "评估三问 → 场景分级 → 最小闭环验证 → 明确不做的事",
+      "goodExample": "评估三问：这个任务上 AI 的准确率够不够（对照错误成本）？错了的代价是什么（可撤回吗、有人兜底吗）？现有规则方案是不是已经够好（很多场景一个正则就解决了，上 LLM 是负优化）。场景分级：高容错场景先上（文案草稿、内容摘要、内部知识问答），低容错场景做人机协作（AI 起草、人来确认），错误不可逆的（直接执行资金操作、医疗法律结论）坚决不做全自动。落地用最小闭环：选一个高频、可评测、有人工基线的场景，两周做出可评测的 MVP，用数据决定加码还是砍掉。同时明确向上管理预期：AI 不是 100% 准确，设计上要留纠错通道。",
+      "badExample": "可以在客服加个聊天机器人，搜索加个智能推荐，再做个 AI 生成周报，把大模型接进来就有 AI 能力了。",
+      "pitfalls": [
+        "没有任何评估框架，罗列一堆\"可以加 AI 的地方\"",
+        "不考虑错误成本和容错率，低容错场景也敢全自动",
+        "没提评测和人机协作兜底，上线即裸奔"
+      ],
+      "followUp": [
+        {
+          "question": "AI 功能上线后怎么定义成功指标？",
+          "hint": "任务完成率、人工接管率、节省工时，而非使用次数"
+        },
+        {
+          "question": "用户不信任 AI 输出怎么办？",
+          "hint": "给置信度与引用来源、支持人工修正、可解释决策依据"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.1.0"
+  },
+  {
+    "id": "tech-auto-asil",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "汽车"
+      ],
+      "source": "ISO 26262:2018 官方标准（道路车辆电子电气系统功能安全）"
+    },
+    "body": {
+      "title": "说说 ISO 26262 和 ASIL 等级是怎么确定的",
+      "keywords": [
+        "功能安全",
+        "HARA",
+        "ASIL",
+        "安全目标"
+      ],
+      "whyAsked": "区分\"会写代码\"和\"能做车规\"的分水岭。车企和 Tier1 不要求你背标准全文，但要求你有车规意识：知道风险等级从哪来、决定了什么。",
+      "framework": "标准是什么 → HARA 三要素定级 → 等级决定什么 → 举例落地",
+      "goodExample": "ISO 26262 是道路车辆电子电气系统的功能安全标准，2018 版覆盖轿车、卡车、巴士、摩托车和半导体，按 V 模型组织整个生命周期。ASIL 等级不是拍脑袋定的，由 HARA（危害分析与风险评估）三个因子组合得出：严重度 S0-S3（伤害多严重）、暴露率 E0-E4（场景多常见）、可控性 C0-C3（驾驶员能不能兜住），组合映射到 QM / A / B / C / D。等级决定了开发流程的严格程度：ASIL D 要求最高诊断覆盖率（SPFM ≥99%、LFM ≥90%）、MC/DC 覆盖率和独立评审，成本大约是 ASIL A 的数倍。落地举例：氛围灯是 QM，倒车影像大约 ASIL A/B，电子转向助力是 ASIL D——定级之后所有安全机制、验证活动和追溯关系都要对齐安全目标，并在 FTTI（故障容忍时间间隔）内进入安全状态。",
+      "badExample": "ISO 26262 是汽车行业的功能安全标准，分为 ASIL A、B、C、D 四个等级，D 最高，开发的时候按照标准要求做就行了。",
+      "pitfalls": [
+        "只背\"分 ABCD 四级\"，说不出 S/E/C 三因子和 HARA 流程",
+        "不知道等级决定的是开发流程和验证严格度，不只是测试强度",
+        "没听过 FTTI 和安全状态，答不出\"检测到故障后多久、进入什么状态\""
+      ],
+      "followUp": [
+        {
+          "question": "HARA 里的可控性 C 打分有争议怎么办？",
+          "hint": "按标准给出的典型场景表对齐，必要时保守取高等级，评审留痕"
+        },
+        {
+          "question": "一个系统里不同功能 ASIL 不同怎么处理？",
+          "hint": "ASIL 分解与免于干扰（FFI），高等级要素隔离或按最高等级开发"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-auto-can",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "汽车"
+      ],
+      "source": "ISO 11898（CAN）规范 · Bosch CAN 2.0 协议文档"
+    },
+    "body": {
+      "title": "CAN 总线为什么适合车载？仲裁机制是怎么工作的",
+      "keywords": [
+        "差分信号",
+        "非破坏仲裁",
+        "显性隐性",
+        "总线负载"
+      ],
+      "whyAsked": "车载嵌入式几乎必问。面试官想听的不是\"CAN 是现场总线\"这种定义，而是它靠什么机制保证关键报文不丢——这决定你能不能看懂整车网络矩阵。",
+      "framework": "为什么不用 SPI/I2C → 差分与显性隐性 → 非破坏仲裁 → 负载与波特率取舍",
+      "goodExample": "车上有几十个 ECU 挂在一条总线上，环境有电机和点火干扰，所以 CAN 用差分双绞线抗共模干扰，物理层是线与逻辑：显性位（0）覆盖隐性位（1）。核心机制是非破坏性仲裁——所有节点同时发送，逐位比较，谁先发 0（显性）谁赢得总线，输的节点自动退避、稍后重发且不损坏报文。ID 数值越小优先级越高，所以刹车报文的 ID 设计得比娱乐报文小。波特率上，传统 CAN 最高 1 Mbps（动力/底盘网络常见 500 kbps），CAN FD 数据段最高 8 Mbps 且载荷扩大到 64 字节；更高带宽的场景（智驾、OTA）交给车载以太网。工程上还要关注总线负载率（一般建议低于 30%~40%）、位填充和错误帧计数（error passive / bus off）。",
+      "badExample": "CAN 是控制器局域网，用两根线传输，速度比 UART 快，抗干扰能力强，所以车上都用 CAN。",
+      "pitfalls": [
+        "说不出显性位覆盖隐性位的线与逻辑，解释不了仲裁为什么\"非破坏\"",
+        "不知道 ID 越小优先级越高，讲不清关键报文怎么保证时延",
+        "混淆 CAN 与 CAN FD 的差异点（载荷长度与数据段速率）"
+      ],
+      "followUp": [
+        {
+          "question": "总线上出现干扰导致错误帧，CAN 怎么处理？",
+          "hint": "错误计数器机制：active → passive → bus off，以及自动恢复策略"
+        },
+        {
+          "question": "CAN 和车载以太网怎么分工？",
+          "hint": "控制类信号量小、实时性要求高用 CAN/CAN FD；大带宽服务化通信用以太网 + SOME/IP"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-auto-autosar",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "industry": [
+        "汽车"
+      ],
+      "source": "AUTOSAR 官方分层规范（Classic Platform）"
+    },
+    "body": {
+      "title": "AUTOSAR 的分层架构：SWC、RTE、BSW 各负责什么？",
+      "keywords": [
+        "SWC",
+        "RTE",
+        "BSW",
+        "MCAL",
+        "软硬件解耦"
+      ],
+      "whyAsked": "车企和 Tier1 的软件都长在 AUTOSAR 上。面试官想确认你理解这套架构的动机——软硬件解耦和复用，而不是只会背三层名字。",
+      "framework": "为什么要有 AUTOSAR → 三层职责 → 接口怎么连 → Classic 与 Adaptive 差异",
+      "goodExample": "动机是解耦：车厂的平台上有几十个 ECU、多个供应商，如果每家都从寄存器写起没法管理。分三层：最上层是 SWC（软件组件），只写业务逻辑，通过端口（Sender/Receiver、Client/Server）声明通信；中间是 RTE（运行时环境），把 SWC 的端口映射到具体的总线信号或函数调用，是\"生成的中间件\"；底层 BSW 提供系统服务（COM、诊断 DCM、NvM 存储、OS），最底下的 MCAL 抽象芯片外设。换一颗 MCU 理论上只重移植 MCAL，SWC 不动——这就是复用的代价与收益：配置繁琐（用工具链生成数万行配置代码），换来跨平台一致。另外注意 Classic 面向实时控制 ECU（OSEK OS、信号通信、C 语言），Adaptive 面向智驾/座舱高算力域控（POSIX OS、服务化 SOME/IP、C++）。",
+      "badExample": "AUTOSAR 分为应用层、中间层和底层，应用层写业务，底层是驱动，中间层负责连接上下两层，这样代码更规范。",
+      "pitfalls": [
+        "说不出 RTE 是\"生成\"出来的这一关键点，把它当普通中间件库",
+        "不知道 MCAL 是什么，讲不清\"换芯片只动哪一层\"",
+        "没听过 Classic 与 Adaptive 的差别，答不了智驾域控怎么选型"
+      ],
+      "followUp": [
+        {
+          "question": "AUTOSAR 配置工作量很大，为什么车企还坚持用？",
+          "hint": "换平台成本、供应商管理、功能安全流程复用，用开发效率换长期可维护"
+        },
+        {
+          "question": "一个报文从 SWC 发到总线上，经过了哪些层？",
+          "hint": "SWC 端口 → RTE → COM → PduR → CanIf → CanDrv（MCAL）"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-auto-bms-soc",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "汽车",
+        "新能源"
+      ],
+      "source": "安时积分 / OCV / EKF 公开教材 · 牛客网 BMS 嵌入式面经"
+    },
+    "body": {
+      "title": "SOC 估算为什么用安时积分会越算越漂？怎么修正？",
+      "keywords": [
+        "SOC",
+        "安时积分",
+        "OCV",
+        "EKF",
+        "误差来源"
+      ],
+      "whyAsked": "三电方向最高频的题。只会说\"安时积分算电流\"是及格线，面试官想听的是误差来源和融合方案——这是\"听过\"和\"做过\"的差距。",
+      "framework": "SOC 是什么 → 安时积分的原理与漂移来源 → OCV 的互补性 → 融合方案（EKF）→ 校准手段",
+      "goodExample": "SOC 是剩余电量百分比。安时积分对电流做时间积分，问题在于三个误差都随时间累积：电流传感器有零点漂移和增益误差，积分是\"误差越滚越大\"；库仑效率不是 100%；初始值就不准。单独用不行。OCV（开路电压）法利用电压与 SOC 的静态对应关系，准但需要静置很久才测得准，行车时内阻压降和极化会污染读数。所以实际方案是融合：用扩展卡尔曼滤波（EKF）把电池建成一阶/二阶等效电路模型，SOC 做状态量、端电压做观测量，用\"预测电压 vs 实测电压\"的偏差不断回纠 SOC——积分保证短期平滑，EKF 利用电压信息把长期漂移拉回来。工程上再配满充点校准（周期性满充修正锚点）和低温/大倍率工况的补偿，最后用台架标定和实车数据评估精度（常见要求 ±5% 以内）。",
+      "badExample": "SOC 就是把电流对时间积分，再用电池容量除一下就能算出来剩余电量，精度主要看电流传感器的精度。",
+      "pitfalls": [
+        "只讲安时积分，说不出误差随时间累积的三个来源",
+        "不知道 OCV 需要静置、行车时为什么不能用",
+        "没听过 EKF 融合，也答不出满充校准这类工程兜底手段"
+      ],
+      "followUp": [
+        {
+          "question": "SOH 和 SOP 分别怎么定义？",
+          "hint": "SOH 是健康度（容量/内阻衰减），SOP 是当前可用功率边界，都受 SOC 和温度约束"
+        },
+        {
+          "question": "低温下 SOC 为什么更难估准？",
+          "hint": "内阻急剧增大、极化严重、可用容量缩水，OCV 曲线本身也随温度变化"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-auto-adas-latency",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "汽车",
+        "智能驾驶"
+      ],
+      "source": "ISO 26262 FTTI 概念 · 公开 ADAS 域控架构资料"
+    },
+    "body": {
+      "title": "从传感器到执行器，ADAS 链路里延迟为什么是安全指标？",
+      "keywords": [
+        "传感器融合",
+        "端到端延迟",
+        "FTTI",
+        "域控制器"
+      ],
+      "whyAsked": "考察你有没有\"时延预算\"意识。智驾功能里晚 100 毫秒刹车不是体验问题而是安全问题，面试官想看你会不会算这笔账。",
+      "framework": "链路拆解 → 每段延迟来源 → FTTI 约束 → 工程上怎么压延迟",
+      "goodExample": "链路是：传感器采集（摄像头曝光、雷达收发）→ 传输（车载以太网/高速串行）→ 感知处理与目标融合 → 规划决策 → 控制指令下发 → 执行器响应。每段都有毫秒级开销，端到端加起来要压在安全边界内——这个边界来自功能安全：从故障发生到潜在危害事件的时间是 FTTI，整个检测-决策-执行的链路必须快于它。以 AEB 为例，120 km/h 下每秒 33 米，链路多花 100ms 就多刹 3 米多，可能就是撞与不撞的差距。所以工程上：感知用域控制器高算力 SoC 并做模型量化加速；通信用以太网/CAN FD 减少帧开销；任务按安全等级分配优先级（感知融合 > 规划 > 日志）；关键报文走周期发送 + 超时监控（E2E 保护），而不是等事件触发才发现丢帧。",
+      "badExample": "延迟越低越好，所以要买更强的芯片、优化算法，让系统反应更快，这样自动驾驶才安全。",
+      "pitfalls": [
+        "说不出 FTTI 的概念，把延迟当成纯性能指标而不是安全约束",
+        "只会喊\"堆算力\"，不会拆解链路各段的延迟来源",
+        "没考虑丢帧和故障场景，答不上 E2E 保护与超时降级"
+      ],
+      "followUp": [
+        {
+          "question": "感知结果滞后于真实世界怎么办？",
+          "hint": "目标运动外推（预测补偿），用自车运动估计补偿传输与处理延迟"
+        },
+        {
+          "question": "系统失效时怎么安全退出？",
+          "hint": "降级策略：受限运行、最小风险策略（MRM）、提示驾驶员接管，对应安全状态设计"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-auto-dfmea",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "汽车",
+        "制造"
+      ],
+      "source": "AIAG-VDA FMEA 手册 · IATF 16949 质量管理体系"
+    },
+    "body": {
+      "title": "DFMEA 怎么做才不是走形式？",
+      "keywords": [
+        "DFMEA",
+        "SOD",
+        "风险优先级",
+        "预防措施"
+      ],
+      "whyAsked": "汽车研发岗几乎人人要参与 FMEA。面试官被\"补签字的 FMEA\"坑过太多次，想听的是你把它当设计工具而不是文档作业。",
+      "framework": "FMEA 是什么 → 七步法 → S/O/D 打分的真实含义 → 怎么让它驱动设计",
+      "goodExample": "DFMEA 是在设计阶段系统性地问\"这个功能会怎么失效、失效了会怎样、怎么防\"。AIAG-VDA 七步法：策划准备 → 结构分析（分解到零件与接口）→ 功能分析（参数与要求）→ 失效分析（功能反面即失效）→ 风险分析（严重度 S、频度 O、探测度 D 打分）→ 优化（对高优先级项定预防和探测措施）→ 结果文档化。让它不变成形式的关键有三条：一是打分对齐 SOD 参考表而不是凭感觉，S 定了之后看 O 和 D 的组合决定行动优先级（S9-12 且 O/D 高的必须行动）；二是措施要落到设计变更或验证计划上（改结构、加冗余、增加 DV 试验），并闭环复评；三是和设计同步迭代——需求变了、失效模式变了就更新，而不是量产前补一份漂亮的表格应付审核。",
+      "badExample": "DFMEA 就是把每个零件可能的失效列成表格，按严重度、发生度、探测度打分算出 RPN，RPN 高的优先解决。",
+      "pitfalls": [
+        "只会背 RPN 公式，不知道 AIAG-VDA 新版已改为 S/O/D 组合优先级表",
+        "措施停留在\"加强检验\"，没有设计端的预防和改进",
+        "当成一次性文档，与设计变更脱节，评审时露馅"
+      ],
+      "followUp": [
+        {
+          "question": "DFMEA 和 PFMEA 的边界在哪？",
+          "hint": "设计失效 vs 制造过程失效，接口是设计对过程提出的特殊特性要求"
+        },
+        {
+          "question": "S 打了 10 分但 O 很低，还要行动吗？",
+          "hint": "看优先级表：高严重度即使频度低也常被要求有探测/预防措施，安全项不赌概率"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-emc",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "汽车",
+        "制造"
+      ],
+      "source": "电子工程专辑 EMC 笔试面试题解析 · CISPR 25 / IEC 61000 标准"
+    },
+    "body": {
+      "title": "EMC 整改从哪下手？说说三要素和你的整改思路",
+      "keywords": [
+        "EMC",
+        "干扰三要素",
+        "共模干扰",
+        "屏蔽滤波"
+      ],
+      "whyAsked": "硬件岗高频题。EMC 是\"过不了认证就不能出货\"的硬门槛，面试官想看你有没有系统化的排查框架，而不是\"加磁珠试试\"。",
+      "framework": "三要素 → 传导/辐射路径判断 → 逐要素整改 → 验证闭环",
+      "goodExample": "EMC 三要素：干扰源、耦合路径、敏感设备，三者缺一就不构成干扰，整改就是打断其中一环。先定位是传导还是辐射、共模还是差模：传导超标看电源端口（加 X/Y 电容、共模电感、优化滤波器参数），辐射超标看高频时钟和走线（降低 dv/dt、缩短高频回路、加屏蔽罩、接口串共模磁珠）。地线是常见根因：高频下地线电感使各点电位不同，参考平面不连续会让回流路径绕行、回路面积增大直接推高辐射。举个开关电源 EMI 超标的整改：先在输入端加共模电感和 X/Y 电容，再缩短开关节点走线、给变压器加屏蔽层，边沿太陡就调门极电阻降 dv/dt，最后上暗室复测确认裕量。记住整改后必须回归所有测试项，防止按下葫芦浮起瓢。",
+      "badExample": "EMC 不过就加磁珠、加电容、加屏蔽罩，多试几遍总能过的，实在不行把外壳做成金属的。",
+      "pitfalls": [
+        "不知道三要素模型，整改全靠堆元件碰运气",
+        "分不清共模与差模干扰，共模超标却在差模路径上猛加料",
+        "整改后不复测其他项，认证现场被新超标项打回"
+      ],
+      "followUp": [
+        {
+          "question": "共模电感为什么能抑制共模不影响差模？",
+          "hint": "同向绕制：共模电流磁通叠加呈高阻抗，差模磁通相消呈低阻抗"
+        },
+        {
+          "question": "ESD 测试怎么防护？",
+          "hint": "TVS 泄放 + 低阻抗接地路径 + 爬电间距，TVS 钳位电压要低于后级耐压"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-stackup",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "制造"
+      ],
+      "source": "IPC-2221 设计规范 · 凡亿课堂 PCB 面试题库"
+    },
+    "body": {
+      "title": "四层板的标准叠层是什么？为什么信号要紧邻参考平面？",
+      "keywords": [
+        "叠层设计",
+        "参考平面",
+        "回流路径",
+        "阻抗控制"
+      ],
+      "whyAsked": "PCB 岗入门必考。面试官想确认你理解叠层背后的信号完整性逻辑——回流路径，而不是背\"信号-地-电源-信号\"的口诀。",
+      "framework": "典型叠层 → 为什么紧邻参考平面 → 阻抗怎么保证 → 层数取舍",
+      "goodExample": "四层板经典叠层是\"顶层信号 - GND - PWR - 底层信号\"，关键走线放顶层、以完整地平面为参考。核心逻辑是回流路径：高频信号的回流电流集中在走线正下方的参考平面上，信号层紧邻地层时回路面积最小，辐射和感抗都最低；如果信号跨越了地平面分割区，回流被迫绕行，回路面积变大，串扰和 EMI 同时恶化，特征阻抗突变还会引起反射振铃。阻抗由线宽、介质厚度和介电常数决定（常见 50Ω 单端、100Ω 差分），用 SI9000 之类工具算，板厂按此做阻抗管控。层数往上走：六层可以给信号更多内层布线空间并让电源地相邻形成平面电容，成本与性能权衡——两层板只适合低速简单板，高速板宁可加层也要保完整参考平面。",
+      "badExample": "四层板就是把两层板的信号分到四层去走，中间两层随便分一层做电源一层做地，布线空间更大就好。",
+      "pitfalls": [
+        "说不出回流路径，解释不了为什么不能跨分割",
+        "不知道阻抗由线宽与介质厚度决定，以为软件默认就好",
+        "把电源平面当地平面随便选参考，高速线参考了电源分割区"
+      ],
+      "followUp": [
+        {
+          "question": "去耦电容怎么布置才有效？",
+          "hint": "靠近芯片电源引脚、小容值滤高频大容值滤低频、注意 ESL 与安装电感"
+        },
+        {
+          "question": "信号换层了回流怎么办？",
+          "hint": "在换层过孔旁加地过孔或跨接电容，给回流提供就近路径"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-interrupt",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "汽车",
+        "制造"
+      ],
+      "source": "ARM Cortex-M 技术手册 · 公开嵌入式面试题库"
+    },
+    "body": {
+      "title": "中断和轮询怎么选？为什么 ISR 要尽量短？",
+      "keywords": [
+        "中断延迟",
+        "ISR",
+        "volatile",
+        "临界区"
+      ],
+      "whyAsked": "嵌入式基本功。面试官用这题判断你写的是\"能跑的单片机代码\"还是\"可靠的实时系统代码\"。",
+      "framework": "两种机制对比 → 响应性与开销 → ISR 短的原因 → 上下半场实践",
+      "goodExample": "轮询是主循环主动查状态，实现简单、时序可控，但 CPU 空转浪费且响应有抖动；中断是事件驱动，CPU 平时干别的，事件到来时硬件保存上下文、跳转 ISR，响应快且省电——所以实时系统默认事件用中断，周期性低频任务用轮询或定时器。ISR 要短的本质是：中断通常有优先级抢占，ISR 执行期间同级或低级中断被阻塞，中断延迟（事件到服务程序的响应时间）是实时系统的硬指标，长 ISR 会拖垮所有低优先级中断，甚至错过下一个事件。所以工程实践是 ISR 里只做三件事：读数据/清标志、置事件、退出，重活交给主循环或 RTOS 任务（前后台结构、队列 + 任务通知）。还有两个硬细节：ISR 与主程序共享的变量必须加 volatile，防止编译器优化进寄存器；和临界区保护共享数据，避免竞态。",
+      "badExample": "中断比轮询快，所以全用中断就好。ISR 里可以慢慢处理，把数据处理、协议解析甚至 printf 都放在中断里做。",
+      "pitfalls": [
+        "在 ISR 里调用不可重入函数或 printf，阻塞其他中断",
+        "共享变量不加 volatile 也不做临界区保护，偶发诡异 bug",
+        "说不出中断延迟是实时系统的关键指标，只谈\"快\""
+      ],
+      "followUp": [
+        {
+          "question": "volatile 和原子性是一回事吗？",
+          "hint": "volatile 只禁优化不保证原子性，多字节共享数据仍需关中断或用原子操作"
+        },
+        {
+          "question": "看门狗怎么设计才真正兜底？",
+          "hint": "喂狗点分散在主循环关键路径、用窗口看门狗防跑飞，区分软硬看门狗职责"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-priority-inversion",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "industry": [
+        "消费电子",
+        "汽车"
+      ],
+      "source": "FreeRTOS 官方文档 · Mars Pathfinder 经典案例"
+    },
+    "body": {
+      "title": "什么是优先级反转？怎么解决？",
+      "keywords": [
+        "优先级反转",
+        "优先级继承",
+        "互斥锁",
+        "实时性"
+      ],
+      "whyAsked": "实时系统的经典题，也是真实事故主角——火星探路者号在火星上反复重启就是它。面试官想看你是否理解锁与实时性的冲突。",
+      "framework": "场景还原 → 为什么会反转 → 两种解法 → 工程预防",
+      "goodExample": "三个任务：高优先级 H 等一把锁，锁被低优先级 L 持有，此时中优先级 M 抢占了 L 长时间运行——结果 M 比 H 先跑，优先级被\"反转\"。Mars Pathfinder 就是这样：低优先级的气象任务持有互斥锁，被中等优先级的通信任务抢占，高优先级总线管理任务等锁超时触发看门狗复位。解法两条：优先级继承——L 暂时继承 H 的优先级，尽快跑完释放锁；优先级天花板——创建锁时就指定它的\"天花板\"优先级，任务拿到锁即提升到该优先级，还能顺带防死锁。工程预防上：用支持优先级继承的互斥锁（FreeRTOS 里用 xSemaphoreCreateMutex 而不是二值信号量）、临界区尽量短、ISR 与任务间用队列/任务通知而不是锁。",
+      "badExample": "优先级反转就是低优先级任务比高优先级任务先执行了，是调度器出了 bug，升级 RTOS 就能解决。",
+      "pitfalls": [
+        "漏掉中间那个\"抢 running 的 M 任务\"，只说高低优先级争锁",
+        "不知道二值信号量和互斥锁的区别，用了不支持继承的原语",
+        "答不出 Pathfinder 案例，说明没真正理解这是工程事故而不是理论题"
+      ],
+      "followUp": [
+        {
+          "question": "优先级继承能解死锁吗？",
+          "hint": "不能，死锁要靠获取顺序约定或优先级天花板协议缓解"
+        },
+        {
+          "question": "RTOS 里还有哪些因素破坏实时性？",
+          "hint": "禁中断过长、动态内存碎片、栈溢出、抖动大的驱动设计"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-power",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "汽车",
+        "制造"
+      ],
+      "source": "TI / ADI 官方电源选型与稳压器应用文档"
+    },
+    "body": {
+      "title": "LDO 和 DC-DC 怎么选？",
+      "keywords": [
+        "LDO",
+        "DC-DC",
+        "纹波",
+        "效率",
+        "PSRR"
+      ],
+      "whyAsked": "电源是硬件设计的地基。这题看似简单，但回答里有没有量化参数，直接暴露你是抄过参考设计还是真懂选型。",
+      "framework": "原理差异 → 各自关键参数 → 选型依据 → 混用方案",
+      "goodExample": "LDO 是线性调压：输出 = 输入 - 压差，多余能量全变热，效率取决于压差比，但输出纹波极低、无开关噪声、外围只需几个电容。关键参数：压差（Dropout，常见 100mV~1V）、PSRR（电源抑制比，60~80dB）、噪声（μV 级）和静态电流。DC-DC 是开关电源：通过开关 + 电感储能变换，效率高（大电流下 90%+），但有开关纹波和 EMI，外围要电感二极管，布局敏感。选型逻辑：压差大或电流大时用 LDO 会严重发热（发热 = 压差 × 电流），此时用 DC-DC；对噪声敏感的负载（射频、ADC 基准、音频）用 LDO 或\"DC-DC 先降到接近目标、LDO 再精调\"的混合方案，兼顾效率与洁净。还要留足余量：输入范围、瞬态响应、热阻核算，别只看额定电流。",
+      "badExample": "DC-DC 效率高所以都选 DC-DC，LDO 是老技术，效率低发热大，一般不用。",
+      "pitfalls": [
+        "只谈效率不谈纹波，射频/模拟供电直接上裸 DC-DC",
+        "不会算 LDO 结温：压差 × 电流 ÷ 热阻，忽略热设计",
+        "不知道 PSRR 的含义，答不了怎么给 ADC 基准供电"
+      ],
+      "followUp": [
+        {
+          "question": "DC-DC 纹波超标怎么压？",
+          "hint": "加大输出电容与 ESR 优化、提高开关频率、后级 LC 滤波或改多相"
+        },
+        {
+          "question": "电池设备怎么延长续航？",
+          "hint": "轻载高效模式、静态电流选型、动态调压（DVS）与休眠策略"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-hw-i2c-spi",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "汽车",
+        "制造"
+      ],
+      "source": "NXP I2C 总线规范 · ARM 官方外设文档"
+    },
+    "body": {
+      "title": "I2C 和 SPI 有什么区别？什么时候用哪个？",
+      "keywords": [
+        "I2C",
+        "SPI",
+        "上拉电阻",
+        "时钟极性",
+        "总线拓扑"
+      ],
+      "whyAsked": "嵌入式岗最基础也最容易答浅的题。面试官想听到电气特性层面的理解——上拉、开漏、时钟模式，而不是\"一个两线一个四线\"。",
+      "framework": "引脚与拓扑 → 电气机制 → 速率与场景 → 故障排查",
+      "goodExample": "I2C 两线（SCL/SDA），开漏输出加上拉电阻，支持多主多从、靠地址寻址，标准模式 100k/400k，高速模式 3.4M；应答机制在每字节后由从机拉低 ACK。开漏的代价是上拉电阻与总线电容构成 RC，速率上不去、电容一大边沿就缓。SPI 四线（SCLK/MOSI/MISO/CS），推挽输出、全双工、每从一根片选线，速率轻松几十 Mbps，但没有应答机制、没有流控，可靠性靠协议层自己保证。选型：低速低速率的配置寄存器、传感器（温度、IMU）用 I2C 省引脚；高速大吞吐（屏幕、Flash、ADC）用 SPI。工程细节常被追问：I2C 上拉怎么取值（电源电压与总线电容权衡，典型 4.7k）、时钟拉伸（clock stretching）；SPI 要对齐 CPOL/CPHA 模式，不然读数全错。排查 I2C 卡死：从机拉死 SDA，用 9 个时钟脉冲解锁或复位从机电源。",
+      "badExample": "I2C 用两根线省引脚但速度慢，SPI 四根线速度快，所以要求速度用 SPI、省引脚用 I2C，其他没什么区别。",
+      "pitfalls": [
+        "说不出开漏 + 上拉的电气机制，解释不了 I2C 为什么慢",
+        "不知道 SPI 有四种时钟模式，调试时从不检查 CPOL/CPHA",
+        "没处理过 I2C 总线卡死，答不上故障恢复手段"
+      ],
+      "followUp": [
+        {
+          "question": "I2C 上拉电阻怎么算？",
+          "hint": "最小值由灌电流上限决定，最大值由总线电容与上升时间（Trise）决定"
+        },
+        {
+          "question": "多设备共 SPI 总线要注意什么？",
+          "hint": "片选互斥、MISO 三态、走线等长与时序裕量，必要时加缓冲"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-gdt",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "制造",
+        "汽车",
+        "消费电子"
+      ],
+      "source": "ASME Y14.5-2018 尺寸与公差标准 · GB/T 1182"
+    },
+    "body": {
+      "title": "GD&T 是什么？基准体系怎么定？",
+      "keywords": [
+        "GD&T",
+        "基准",
+        "位置度",
+        " MMC"
+      ],
+      "whyAsked": "机械岗的\"语言能力\"测试。面试官想知道你能不能拿着图纸跟加工和质检把一个形位公差讲明白——这是图纸素养的分水岭。",
+      "framework": "为什么要有 GD&T → 基准体系 → 常用控制框怎么读 → 与检具的对应",
+      "goodExample": "GD&T（几何尺寸与公差，国标 GB/T 1182、美标 ASME Y14.5）用几何公差控制形状、方向和位置，核心思想是\"公差跟着功能走\"：不是孤立的尺寸上下偏差，而是相对于基准体系的几何约束。基准（datum）是测量和装配的参考框架，选基准要模拟零件在装配里的实际定位方式：主基准面先贴合约束三个自由度，次基准定位两个，第三基准旋转一个——即\"3-2-1 定位\"，基准顺序变了测量结果就变，所以必须和装配、检具一致。读特征控制框的顺序：控制类型（位置度/平面度/轮廓度）→ 公差值 → 基准顺序 → 修饰符（如 MMC 最大实体状态，孔做大了公差带可以变大，给工艺留余量）。举例：四孔安装孔组标位置度 ⌀0.5 @MMC 相对 A/B/C，意思是每个孔中心必须落在以理论正确位置为中心、随实际孔径可放大的圆柱公差带内，用功能检规（位置度检具）可以直接检验。",
+      "badExample": "GD&T 就是在图纸上标注平行度、垂直度这些符号，比普通尺寸公差更精确，加工的时候按标注做就行。",
+      "pitfalls": [
+        "把 GD&T 当成\"多几个符号的标注\"，讲不出公差与功能、装配的关系",
+        "基准顺序凭感觉定，不对应装配定位和检具方案",
+        "不知道 MMC 的补偿公差概念，答不出功能检具为什么能验位置度"
+      ],
+      "followUp": [
+        {
+          "question": "平面度和粗糙度是一回事吗？",
+          "hint": "平面度是宏观形状误差（形位公差），粗糙度是微观表面纹理（表面参数），量级和测量方法都不同"
+        },
+        {
+          "question": "基准选装配面还是加工面？",
+          "hint": "优先选装配基准（功能基准），若与加工基准冲突，通过工艺转换并收严相关公差"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-stackup",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "industry": [
+        "制造",
+        "汽车",
+        "消费电子"
+      ],
+      "source": "ASME Y14.5 公差分析方法 · 公开机械设计面试题库"
+    },
+    "body": {
+      "title": "公差叠加（Tolerance Stack-up）怎么算？最坏情况和 RSS 怎么选？",
+      "keywords": [
+        "公差叠加",
+        "最坏情况",
+        "RSS",
+        "装配干涉"
+      ],
+      "whyAsked": "机械岗核心题。装配干涉、间隙失控几乎都是叠加分析没做，面试官想看你是有计算依据还是\"公差随手标\"。",
+      "framework": "一维叠加流程 → 最坏情况法 → RSS 法 → 选型与工程处理",
+      "goodExample": "一维叠加的流程：画出尺寸链（从装配要求出发，沿一个方向把相关尺寸串起来）→ 确定每个环节的名义尺寸和公差、标明正负方向 → 求封闭环（装配间隙/干涉）的名义值和公差。两种算法：最坏情况法是所有公差线性相加 T总 = ΣTi，保证 100% 装配，但链长时总公差迅速膨胀、成本剧增；RSS（方和根）假设各尺寸独立随机分布，T总 = √(ΣTi²)，结果紧得多但存在极小概率超差，适合大批量、环节多的链。工程取舍：安全件、便宜少环的链用最坏情况；量产长链用 RSS 并配合 Cpk 过程能力数据支撑。算出来不合格的对策按顺序考虑：改定位方案让尺寸链变短（减少环节数永远比压公差有效）、用功能裕量分配公差、必要时收紧关键环公差并与工艺确认可加工性——而不是无脑全线收严。",
+      "badExample": "把所有零件的公差加起来小于装配间隙就行。如果不够，就把每个零件的公差都收紧一点，比如统一从 ±0.2 改到 ±0.1。",
+      "pitfalls": [
+        "没有尺寸链概念，逐件看公差却不算封闭环",
+        "不知道 RSS 需要工艺稳定性和独立分布假设，滥用出批量问题",
+        "对策只会\"全线收紧\"，不考虑加工成本和可行性"
+      ],
+      "followUp": [
+        {
+          "question": "3D 装配公差和一维链有什么不同？",
+          "hint": "涉及角度和二维/三维累积，需要矢量叠加或专用仿真（3DCS）"
+        },
+        {
+          "question": "怎么和工艺确认公差可达成？",
+          "hint": "对照加工能力（Cpk）、检具测量不确定度，关键尺寸与供应商联合评审"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-material",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "制造",
+        "消费电子",
+        "汽车"
+      ],
+      "source": "Ashby《Materials Selection in Mechanical Design》选型方法论"
+    },
+    "body": {
+      "title": "轻量化承重件的材料怎么选？说说你的选型方法",
+      "keywords": [
+        "材料选型",
+        "比强度",
+        "Ashby 图",
+        "工艺匹配"
+      ],
+      "whyAsked": "材料题考的不是背性能表，而是选型方法论。面试官想看你能不能在\"性能-成本-工艺\"三角里给出有依据的决策。",
+      "framework": "明确载荷与环境 → 定指标（性能指数）→ Ashby 图筛选 → 工艺与成本校验",
+      "goodExample": "按 Ashby 方法论走四步：第一步把需求翻译成约束与目标——轻量化承重是\"质量最小化、约束是刚度或强度\"，对应的材料性能指数是 E^0.5/ρ（刚度约束的梁/板）或 σy/ρ（强度约束）；第二步用 Ashby 图（弹性模量-密度、强度-密度双对数图）画性能指数参考线，线以上的材料族入围——铝合金、钛合金、碳纤维复合材料（CFRP）、镁合金通常胜出；第三步校验次级约束：使用温度、耐蚀性（户外暴露要考虑涂层或阳极化）、疲劳性能、可回收性；第四步工艺与成本定案：CFRP 性能最好但模具贵、节拍慢，适合高端车型/航空；铝合金压铸节拍快、成本低，是量产主流；钛合金性能全面但贵，用在关键连接件。最后给出证据而不是结论：引用材料手册许用值和已有平台数据，说明测试计划（拉伸、疲劳、环境老化）。",
+      "badExample": "轻量化就用碳纤维，强度高又轻；预算不够就换铝合金，都是行业常用的轻量化材料，看预算选就行。",
+      "pitfalls": [
+        "没有性能指数概念，选型停留在\"哪个轻用哪个\"",
+        "不考虑工艺窗口和量产节拍，只比材料单价",
+        "漏掉环境约束（温度、腐蚀、疲劳），方案过不了可靠性评审"
+      ],
+      "followUp": [
+        {
+          "question": "钢、铝、CFRP 的失效模式有什么不同？",
+          "hint": "钢有屈服平台韧性足；铝无疲劳极限需按寿命设计；CFRP 脆性、层间强度低要防冲击分层"
+        },
+        {
+          "question": "成本紧了先砍什么？",
+          "hint": "先砍非承载区的过度设计（安全裕量分级），再谈换料或改工艺，不砍安全约束"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-injection",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "消费电子",
+        "制造",
+        "汽车"
+      ],
+      "source": "工程塑料注塑设计指南（BASF / DuPont 官方手册）"
+    },
+    "body": {
+      "title": "设计一个注塑外壳，有哪些必须考虑的工艺约束？",
+      "keywords": [
+        "脱模斜度",
+        "缩水",
+        "熔接线",
+        "加强筋"
+      ],
+      "whyAsked": "消费电子和汽车内饰岗的高频实操题。面试官想确认你的 3D 图是\"能开模的\"，而不是只会造型。",
+      "framework": "开模方向 → 壁厚与缩水 → 加强筋与斜度 → 外观与熔接线 → 模具结构影响",
+      "goodExample": "先定开模方向和分型线，倒扣（undercut）要靠滑块/斜顶，成本和风险立刻上去。壁厚决定一切：常见 1.5~3mm，必须均匀——厚薄突变会缩水（表面凹陷、内部缩孔），无法避免的过渡用渐变和圆角。加强筋厚度取主壁的 50%~60%，防止筋根背面缩印；脱模斜度一般 0.5°~2°，外观面取大值，咬花面每深 0.025mm 加约 1°。熔接线位置要预判：两股料流汇合处强度低、外观差，浇口设计时要把它赶到非外观面或受力区外，必要时增加排气。孔与孔边距、孔到壁的距离有最小值要求，防壁厚塌陷。还要和模具厂对：缩水率按材料设（ABS 约 0.5%、PP 可到 1.5%~2%）、顶针位置避开外观面、卡扣方向考虑强制脱模可行性。最后永远用\"流动模拟 + 手板验证\"闭环，而不是纸上谈兵。",
+      "badExample": "画好 3D 图给模具厂就行，他们有经验会处理斜度和缩水，我主要负责结构和外观造型。",
+      "pitfalls": [
+        "壁厚不均匀没有预判，量产外观面缩印、试模反复改模",
+        "不知道咬花面要加大脱模斜度，外观面拉伤报废",
+        "没预判熔接线位置，恰好落在按键受力区导致断裂投诉"
+      ],
+      "followUp": [
+        {
+          "question": "卡扣设计有什么要点？",
+          "hint": "悬臂卡扣的挠度与插入力计算、根部圆角防应力集中、装配方向与拆卸次数定义"
+        },
+        {
+          "question": "外观面缩印改模成本高，怎么提前防？",
+          "hint": "模流分析（Moldflow）预判缩水与熔接线、筋厚比控制、试模阶段留修模余量"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-fea",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior",
+        "mid"
+      ],
+      "industry": [
+        "制造",
+        "汽车",
+        "消费电子"
+      ],
+      "source": "NAFEMS 仿真最佳实践 · 公开机械工程师面试题库"
+    },
+    "body": {
+      "title": "FEA 仿真结果怎么才算可信？",
+      "keywords": [
+        "有限元",
+        "网格收敛",
+        "实测对标",
+        "边界条件"
+      ],
+      "whyAsked": "会用软件的人很多，能让仿真结果被信任的人少。面试官想看你对\"仿真是预测工具不是渲染工具\"的理解。",
+      "framework": "输入可信 → 网格与收敛 → 结果验证 → 与实测对标",
+      "goodExample": "仿真结果的可信度取决于四个环节。一，输入：载荷、约束、材料参数必须来自真实定义——边界条件错，结果再漂亮也是错的，这是误差最大来源（GIGO）；二，数值：网格要在关注区域加密并做收敛性检查——加密网格后关键应力变化小于几个百分点才算收敛，奇异点（尖角、点约束）处的应力峰值本身没有物理意义，只看趋势；三，合理性：用解析解或手工估算（梁理论、截面强度）对照仿真量级，差一个数量级必然是建模错了；四，对标：关键工况必须与实测闭环——贴应变片、拉位移曲线，偏差大就修正模型（接触设置、材料本构），形成\"仿真-实测-修正\"的迭代。汇报时给出假设清单和误差范围，而不是只给一张应力云图。能讲出这套流程的人，才敢把仿真结论写进设计评审。",
+      "badExample": "用软件算出应力云图，颜色红的地方应力大就是危险位置，网格越密结果越准，仿真比实验又快又省钱，可以替代大部分测试。",
+      "pitfalls": [
+        "不检查边界条件假设，把\"约束住不动\"当万能设置",
+        "没有网格收敛概念，拿奇异点应力当设计依据",
+        "从不与实测对标，仿真结论直接进评审被打脸"
+      ],
+      "followUp": [
+        {
+          "question": "为什么尖角处应力会发散？",
+          "hint": "几何奇异性导致应力理论无穷大，网格加密只让数值爬升，应改倒角或用名义应力法评估"
+        },
+        {
+          "question": "非线性问题（接触、塑性）最要注意什么？",
+          "hint": "增量步收敛性、接触状态切换、卸载路径，结果对参数敏感要留裕量"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "tech-mech-reliability",
+    "type": "question",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "industry": [
+        "制造",
+        "消费电子",
+        "汽车"
+      ],
+      "source": "HALT/HASS 加速寿命试验方法论 · 公开机械面试题库"
+    },
+    "body": {
+      "title": "产品的可靠性验证怎么设计？DV 试验和 HALT 是什么关系？",
+      "keywords": [
+        "可靠性",
+        "DV/PV",
+        "HALT",
+        "疲劳"
+      ],
+      "whyAsked": "量产前的验证体系是结构岗的必修课。面试官想看你能不能用有限的样件和周期，把\"会不会坏\"变成可回答的问题。",
+      "framework": "验证目标分级 → DV/PV 常规试验 → HALT 加速暴露 → 失效闭环",
+      "goodExample": "先分级：DV（设计验证）验证设计满足寿命与环境要求，PV（产品验证）验证量产一致性，对应的试验有振动、跌落、高低温循环、湿热、盐雾、疲劳寿命等，条件来自产品使用剖面（用户画像 → 载荷谱）。常规 DV 用\"规格内应力\"验证够不够用；HALT（高加速寿命试验）则反着来——用逐步加严的应力（温度步进、快速温变、振动步进）把产品往极限推，故意让它在几天内暴露设计薄弱点，找的是设计裕量和破坏极限，而不是模拟真实寿命。两者互补：HALT 找弱点，DV 验证达标，量产后再用 HASS 做抽检筛除工艺缺陷。失效处理必须闭环：每个失效做根因分析（是设计裕量不足、材料批次问题还是装配偏差），按 8D 推进改进并复测。样件和周期永远不够，所以优先级按失效风险排：新工艺、新材料、新受力路径的部位先测。",
+      "badExample": "可靠性就是多做几组高低温和振动试验，不坏就通过了。HALT 就是更严酷的可靠性试验，应力加大一点就行。",
+      "pitfalls": [
+        "没听过 HALT 的\"步进应力找极限\"逻辑，把它当成加严版 DV",
+        "试验条件凭感觉定，不与真实使用剖面和载荷谱挂钩",
+        "失效不做根因闭环，修完不复测，验证报告变形式"
+      ],
+      "followUp": [
+        {
+          "question": "疲劳寿命怎么估算？",
+          "hint": "S-N 曲线 + Miner 线性累积损伤，焊接件用名义应力法并注意无疲劳极限材料的寿命设计"
+        },
+        {
+          "question": "样件只有 5 件怎么排试验？",
+          "hint": "先 HALT 定薄弱点改进后再跑关键 DV，用风险排序砍低价值试验，留回归样件"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "book-ctci-1",
+    "type": "book",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "《Cracking the Coding Interview》（Gayle Laakmann McDowell）"
+    },
+    "body": {
+      "title": "BRING IT：行为面用讲 STAR 故事一样的方法准备",
+      "keywords": [
+        "STAR",
+        "项目陈述",
+        "可能做的不同"
+      ],
+      "whyAsked": "技术面也有行为面，很多人完全不准备。被问\"你最有成就感的项目\"时支支吾吾，前面算法答得再好也要打折。",
+      "framework": "Nugget 法：每人准备 5–6 个小故事的\"梗\"，可拼接复用",
+      "goodExample": "\"项目背景是……难点在于……我负责的是……我做的两个决定是……最终结果是……回头看，我当时应该先做 X，那样可以少花两周。\"——最后那句反思是区分点。",
+      "badExample": "\"我做过一个 XX 系统，用了 XX 技术栈，最后上线了，效果还行。\"",
+      "pitfalls": [
+        "只有一个万能故事，被追问细节就露馅",
+        "把团队成果全揽在自己身上",
+        "没有反思，被问\"哪里可以改进\"时答\"都挺好的\""
+      ],
+      "followUp": [
+        {
+          "question": "这个项目如果你现在重做，会改哪一点？",
+          "hint": "必须有一句真实的反思准备好"
+        }
+      ]
+    },
+    "difficulty": 1,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "book-ctci-2",
+    "type": "book",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "campus",
+        "junior"
+      ],
+      "source": "《Cracking the Coding Interview》（Gayle Laakmann McDowell）"
+    },
+    "body": {
+      "title": "复杂度不是背出来的，是数出来的",
+      "keywords": [
+        "大 O",
+        "最坏情况",
+        "空间代价"
+      ],
+      "whyAsked": "面试官要的不是\"O(n log n)\"这个答案，是你分析它的过程。背答案的人一被问到变体就露馅。",
+      "framework": "数执行次数 → 取主导项 → 去掉常数 → 说明在什么输入下成立",
+      "goodExample": "\"外层循环 n 次，内层从 i 开始到 n，总次数约 n²/2，取主导项 O(n²)。空间只用了常数个变量，所以是 O(1)。这是最坏情况；如果数组本身有序，加了提前退出的话最好可以到 O(n)。\"",
+      "badExample": "\"这个应该是 O(n log n) 吧，因为用了二分。\"",
+      "pitfalls": [
+        "只看代码结构猜复杂度，不实际数执行次数",
+        "只答平均不答最坏",
+        "忘答空间复杂度"
+      ],
+      "followUp": [
+        {
+          "question": "能不能优化到 O(n)？代价是什么？",
+          "hint": "通常要用空间换时间，主动说出代价"
+        }
+      ]
+    },
+    "difficulty": 2,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "book-ctci-3",
+    "type": "book",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "mid",
+        "senior"
+      ],
+      "source": "《Cracking the Coding Interview》（Gayle Laakmann McDowell）"
+    },
+    "body": {
+      "title": "系统设计题：先画方框，再说细节",
+      "keywords": [
+        "系统设计",
+        "估算量级",
+        "瓶颈"
+      ],
+      "whyAsked": "系统设计考的是取舍意识。一上来就选 Kafka 还是 Redis 的人，会被认为没见过真实系统。",
+      "framework": "澄清需求与量级 → 画顶层架构 → 逐层加 Scale → 找瓶颈和单点",
+      "goodExample": "\"先确认：日活 100 万还是 1 亿？读写比例？是否要求强一致？确认完我画：客户端 → LB → 应用服务 → 缓存 → 数据库 → 对象存储。然后根据 QPS 加缓存分层、读写分离、分库分表，最后指出单点在哪、如何做降级。\"",
+      "badExample": "\"我会用微服务加 Redis 加消息队列，再用 Kubernetes 部署，数据库的话用 MySQL 分库分表。\"",
+      "pitfalls": [
+        "不先确认量级，直接堆技术栈",
+        "只讲正常路径，不说故障和降级",
+        "没有一致性/idempotency 的意识"
+      ],
+      "followUp": [
+        {
+          "question": "如果数据库挂了怎么办？",
+          "hint": "主备切换 + 缓存扛读 + 限流降级"
+        }
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  },
+  {
+    "id": "sc-ali-tech-decision",
+    "type": "scenario",
+    "taxonomy": {
+      "dimension": "tech",
+      "level": [
+        "junior",
+        "campus"
+      ],
+      "industry": [
+        "互联网"
+      ],
+      "companyTag": [
+        "阿里"
+      ],
+      "source": "公开技术面经与技术社区公开分享的学习整理"
+    },
+    "body": {
+      "title": "阿里·技术决策：讲一次你在多个技术方案间的取舍",
+      "whyAsked": "阿里技术面看重「基于业务做技术判断」：没有对错的技术选型，只有匹配场景的方案。面试官想听到你的决策要素里除了技术指标，还有成本、团队熟悉度、演进空间这些业务变量——以及你敢为结果负责。",
+      "framework": "约束条件 → 候选对比 → 决策依据 → 验证与回退",
+      "steps": [
+        "先说业务约束：QPS 量级 / 交付时间 / 团队技术栈 / 运维能力——约束不同，正确答案不同",
+        "列 2-3 个候选方案，对比维度不超过 4 个（多了记不住）：开发成本 / 性能 / 可维护性 / 风险",
+        "明确说出「为什么是它」：决策依据要能对应回约束条件",
+        "说清放弃了什么：每个选择都有代价，说得出代价说明你真想过",
+        "留回退方案：上线后看什么指标、出问题怎么退——大厂工程文化很吃这一层"
+      ],
+      "goodExample": "校园二手交易平台选存储方案：日活预估 3 千，团队 4 人全是 Java 背景，交付 6 周。候选是 MySQL 分表 vs 直接上 MongoDB vs MySQL 单库+缓存。我选了 MySQL 单库 + Redis 缓存：量级撑得住、团队零学习成本、出问题排查路径最短。代价是写入扩展性差，但预留了分表改造的边界（DAO 层隔离）。上线半年 QPS 峰值 200，单库稳稳扛住。如果当初为「简历好看」上 MongoDB，交付时间至少多两周。",
+      "badExample": "「我选了最新的技术，因为它是趋势、性能好、大厂都在用。」——三个理由全在「别人怎么说」，没有一个回到自己的业务约束，这是校招技术面最常见的挂法。",
+      "pitfalls": [
+        "没有约束条件的选型题没有意义——先问清或先假设约束，是加分动作",
+        "只说优点不说代价：面试官会认为你没用过或没运维过",
+        "把「用了复杂架构」当能力：简单方案撑住业务才是工程能力"
+      ],
+      "followUp": [
+        {
+          "question": "业务量涨 100 倍，你的方案还成立吗？",
+          "hint": "说清到哪个量级需要换方案、换的路径是什么，展示演进思维"
+        },
+        {
+          "question": "团队里有人反对这个选型怎么办？",
+          "hint": "回到约束条件对齐，而不是拼资历"
+        },
+        {
+          "question": "事后看这个决策有更好的选择吗？",
+          "hint": "诚实复盘，说明当时信息边界"
+        }
+      ],
+      "references": [
+        "公开技术面经学习整理",
+        "各中间件官方文档（学习取舍维度）"
+      ]
+    },
+    "difficulty": 3,
+    "version": "v1.0.0"
+  }
+]

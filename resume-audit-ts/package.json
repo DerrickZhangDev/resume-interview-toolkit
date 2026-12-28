@@ -1,0 +1,19 @@
+{
+  "name": "resume-audit-ts",
+  "version": "1.0.0",
+  "description": "本地确定性简历体检规则引擎：29 条规则、4 维度 100 分，不调 AI、不上传简历",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "tsx test/audit.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "keywords": ["resume", "audit", "rule-engine", "简历", "简历体检"],
+  "license": "MIT",
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
